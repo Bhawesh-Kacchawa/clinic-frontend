@@ -10,11 +10,27 @@ export interface CreateBookingRequest {
 export interface CreateBookingResponse {
   bookingId: string;
   session?: {
+    sessionId: string;
     type: string;
     date: string;
     startTime: string;
     endTime: string;
   };
+}
+
+export interface PublicClinicResponse {
+  name: string | null;
+  logoUrl: string | null;
+  phone: string | null;
+  address: string | null;
+  bookingAvailable: boolean;
+  message: string;
+  bookingOpensAt: string | null;
+  shifts: Array<{
+    name: "MORNING" | "EVENING";
+    start: string;
+    end: string;
+  }>;
 }
 
 export interface BookingDetails {

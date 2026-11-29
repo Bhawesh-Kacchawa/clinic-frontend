@@ -2,7 +2,7 @@
 
 ## Run locally
 
-Set `NEXT_PUBLIC_API_URL` to the backend origin (for example,
+Set `NEXT_PUBLIC_API_BASE_URL` to the backend origin (for example,
 `http://localhost:8080`), then start the app:
 
 ```sh
@@ -15,6 +15,7 @@ The app currently provides:
 - `/login` — sign in to the clinic dashboard.
 - `/dashboard` — the post-login destination; redirects to the live queue.
 - `/dashboard/sessions` — create/edit Morning and Evening sessions and manage booking status.
+- `/dashboard/settings` — doctor-only clinic hours, booking limits, and booking availability.
 - `/dashboard/queue` — manage and monitor the selected session's patient queue.
 - `/dashboard/patients` — view patient bookings by date.
 - `/dashboard/patient-display` — staff-authenticated, read-only queue display for patients.
@@ -35,8 +36,12 @@ using `{ "email": "...", "password": "..." }`. The backend should return a
 `token` field containing the JWT plus `role`, `clinicId`, `clinicName`,
 `planExpired`, and `daysLeft`. The frontend stores the JWT in an HTTP-only,
 SameSite=Lax cookie and returns the account fields (not the token) in its login
-response. Set `API_URL` on the server to the backend origin when possible;
-`NEXT_PUBLIC_API_URL` is used as a fallback.
+response. All server-side API requests and the API proxy use
+`NEXT_PUBLIC_API_BASE_URL` as their backend origin. Browser requests continue
+to use the same-origin proxy so the HTTP-only auth cookie is forwarded safely.
+The login route also stores `role`, `clinicId`, `clinicName`, `planExpired`,
+and `daysLeft` in an HTTP-only `account_metadata` cookie; the existing
+`access_token` cookie storage is unchanged.
 
 The API proxy also exposes `GET /api/public/clinics/{slug}` and
 `POST /api/public/clinics/{slug}/appointments` without authentication.

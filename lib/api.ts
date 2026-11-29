@@ -1,4 +1,6 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  "http://localhost:8080";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -30,7 +32,7 @@ export async function apiFetch<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const baseUrl =
-    typeof window === "undefined" ? API_URL : "/api/proxy";
+    typeof window === "undefined" ? API_BASE_URL : "/api/proxy";
   const url = `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");

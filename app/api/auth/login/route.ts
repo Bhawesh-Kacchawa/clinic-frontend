@@ -1,10 +1,8 @@
 import { NextResponse } from "next/server";
+import { API_BASE_URL } from "@/lib/api";
 
-const API_URL =
-  process.env.API_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:8080";
 const AUTH_COOKIE = "access_token";
+const ACCOUNT_COOKIE = "account_metadata";
 
 type LoginPayload = {
   email?: unknown;
@@ -13,9 +11,9 @@ type LoginPayload = {
 
 type LoginAccountDetails = {
   role: string;
-  clinicId: string | number | null;
+  clinicId: string | null;
   clinicName: string | null;
-  planExpired: boolean;
+  planExpired: boolean | null;
   daysLeft: number | null;
 };
 
@@ -58,7 +56,7 @@ export async function POST(request: Request) {
   let upstream: Response;
   try {
     upstream = await fetch(
-      `${API_URL.replace(/\/+$/, "")}/api/auth/login`,
+      `${API_BASE_URL}/api/auth/login`,
       {
         method: "POST",
         headers: {
@@ -114,11 +112,11 @@ export async function POST(request: Request) {
   if (
     typeof loginResponse.role !== "string" ||
     (typeof loginResponse.clinicId !== "string" &&
-      typeof loginResponse.clinicId !== "number" &&
       loginResponse.clinicId !== null) ||
     (typeof loginResponse.clinicName !== "string" &&
       loginResponse.clinicName !== null) ||
-    typeof loginResponse.planExpired !== "boolean" ||
+    (typeof loginResponse.planExpired !== "boolean" &&
+      loginResponse.planExpired !== null) ||
     (typeof loginResponse.daysLeft !== "number" &&
       loginResponse.daysLeft !== null)
   ) {
@@ -140,6 +138,13 @@ export async function POST(request: Request) {
     ...accountDetails,
   });
   response.cookies.set(AUTH_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 8,
+  });
+  response.cookies.set(ACCOUNT_COOKIE, JSON.stringify(accountDetails), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

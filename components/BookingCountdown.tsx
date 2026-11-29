@@ -6,6 +6,7 @@ interface BookingCountdownProps {
   bookingOpensAt: string;
   serverTime: string;
   onComplete: () => void;
+  messagePrefix?: string;
 }
 
 function getRemainingSeconds(
@@ -20,6 +21,7 @@ export function BookingCountdown({
   bookingOpensAt,
   serverTime,
   onComplete,
+  messagePrefix,
 }: BookingCountdownProps) {
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const completedFor = useRef<string | null>(null);
@@ -84,7 +86,9 @@ export function BookingCountdown({
 
   return (
     <p aria-live="polite" className="mt-4 text-sm font-medium text-cyan-800">
-      Booking opens in {minutes}:{seconds}
+      {messagePrefix
+        ? `${messagePrefix} ${Math.ceil(remainingSeconds / 60)} min`
+        : `Booking opens in ${minutes}:${seconds}`}
     </p>
   );
 }

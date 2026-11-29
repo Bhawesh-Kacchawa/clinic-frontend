@@ -1,0 +1,46 @@
+export type AccountMetadata = {
+  role: string;
+  clinicId: string | null;
+  clinicName: string | null;
+  planExpired: boolean | null;
+  daysLeft: number | null;
+};
+
+export function parseAccountMetadata(
+  value: string | undefined,
+): AccountMetadata | null {
+  if (!value) return null;
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch (error) {
+    console.error("Could not parse clinic account metadata cookie.", error);
+    return null;
+  }
+
+  if (typeof parsed !== "object" || parsed === null) {
+    console.error("Clinic account metadata cookie has an invalid shape.");
+    return null;
+  }
+
+  const record = parsed as Record<string, unknown>;
+  if (
+    typeof record.role !== "string" ||
+    (typeof record.clinicId !== "string" && record.clinicId !== null) ||
+    (typeof record.clinicName !== "string" && record.clinicName !== null) ||
+    (typeof record.planExpired !== "boolean" && record.planExpired !== null) ||
+    (typeof record.daysLeft !== "number" && record.daysLeft !== null)
+  ) {
+    console.error("Clinic account metadata cookie has an invalid shape.");
+    return null;
+  }
+
+  return {
+    role: record.role,
+    clinicId: record.clinicId,
+    clinicName: record.clinicName,
+    planExpired: record.planExpired,
+    daysLeft: record.daysLeft,
+  };
+}
