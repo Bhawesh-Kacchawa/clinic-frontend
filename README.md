@@ -32,9 +32,20 @@ file is not proof of booking; staff should verify it against the queue.
 
 The login route sends credentials to `POST /api/auth/login` on the backend
 using `{ "email": "...", "password": "..." }`. The backend should return a
-`token` field containing the JWT; the frontend stores it in an HTTP-only,
-SameSite=Lax cookie. Set `API_URL` on the server to the backend origin when
-possible; `NEXT_PUBLIC_API_URL` is used as a fallback.
+`token` field containing the JWT plus `role`, `clinicId`, `clinicName`,
+`planExpired`, and `daysLeft`. The frontend stores the JWT in an HTTP-only,
+SameSite=Lax cookie and returns the account fields (not the token) in its login
+response. Set `API_URL` on the server to the backend origin when possible;
+`NEXT_PUBLIC_API_URL` is used as a fallback.
+
+The API proxy also exposes `GET /api/public/clinics/{slug}` and
+`POST /api/public/clinics/{slug}/appointments` without authentication.
+Existing clinic-session booking pages continue to use their current
+`/sessions` and `/api/public/bookings` flow. Authenticated requests to
+`GET|PUT /api/clinic/settings` and the `GET|POST /api/admin/clinics` and
+`PATCH /api/admin/clinics/{id}/status|plan` endpoints forward the JWT from the
+HTTP-only cookie. Clinic and super-admin authorization must be enforced by the
+backend; the proxy only verifies that a token cookie is present.
 
 Session management uses `GET /api/public/clinics/demo-dental/sessions` to
 load current sessions, `POST /api/clinics/demo-dental/sessions` to create one,

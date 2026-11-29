@@ -11,6 +11,14 @@ type LoginPayload = {
   password?: unknown;
 };
 
+type LoginAccountDetails = {
+  role: string;
+  clinicId: string | number | null;
+  clinicName: string | null;
+  planExpired: boolean;
+  daysLeft: number | null;
+};
+
 function getMessage(payload: unknown, fallback: string): string {
   if (typeof payload === "object" && payload !== null) {
     const record = payload as Record<string, unknown>;
@@ -90,10 +98,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const token =
+  const loginResponse =
     typeof upstreamPayload === "object" && upstreamPayload !== null
-      ? (upstreamPayload as Record<string, unknown>).token
-      : undefined;
+      ? (upstreamPayload as Record<string, unknown>)
+      : {};
+  const token = loginResponse.token;
 
   if (typeof token !== "string" || !token) {
     return NextResponse.json(
@@ -102,7 +111,34 @@ export async function POST(request: Request) {
     );
   }
 
-  const response = NextResponse.json({ authenticated: true });
+  if (
+    typeof loginResponse.role !== "string" ||
+    (typeof loginResponse.clinicId !== "string" &&
+      typeof loginResponse.clinicId !== "number" &&
+      loginResponse.clinicId !== null) ||
+    (typeof loginResponse.clinicName !== "string" &&
+      loginResponse.clinicName !== null) ||
+    typeof loginResponse.planExpired !== "boolean" ||
+    (typeof loginResponse.daysLeft !== "number" &&
+      loginResponse.daysLeft !== null)
+  ) {
+    return NextResponse.json(
+      { message: "The authentication service returned incomplete account details." },
+      { status: 502 },
+    );
+  }
+
+  const accountDetails: LoginAccountDetails = {
+    role: loginResponse.role,
+    clinicId: loginResponse.clinicId,
+    clinicName: loginResponse.clinicName,
+    planExpired: loginResponse.planExpired,
+    daysLeft: loginResponse.daysLeft,
+  };
+  const response = NextResponse.json({
+    authenticated: true,
+    ...accountDetails,
+  });
   response.cookies.set(AUTH_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
