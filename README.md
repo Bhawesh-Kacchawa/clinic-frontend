@@ -3,7 +3,8 @@
 ## Run locally
 
 Set `NEXT_PUBLIC_API_BASE_URL` to the backend origin (for example,
-`http://localhost:8080`), then start the app:
+`http://localhost:8080`) and `NEXT_PUBLIC_SITE_URL` to the public frontend
+origin (for example, `http://localhost:3000`), then start the app:
 
 ```sh
 npm install
@@ -12,10 +13,12 @@ npm run dev
 
 The app currently provides:
 
-- `/login` — sign in to the clinic dashboard.
-- `/dashboard` — the post-login destination; redirects to the live queue.
+- `/login` — sign in; super-admins go to `/superadmin`, doctors to `/dashboard`,
+  and receptionists to `/dashboard/queue`.
+- `/dashboard` — the doctor dashboard entry; currently redirects to the live queue.
 - `/dashboard/sessions` — create/edit Morning and Evening sessions and manage booking status.
 - `/dashboard/settings` — doctor-only clinic hours, booking limits, and booking availability.
+- `/superadmin` — super-admin clinic listing, creation, status, plan, and messaging management.
 - `/dashboard/queue` — manage and monitor the selected session's patient queue.
 - `/dashboard/patients` — view patient bookings by date.
 - `/dashboard/patient-display` — staff-authenticated, read-only queue display for patients.
@@ -51,6 +54,8 @@ Existing clinic-session booking pages continue to use their current
 `PATCH /api/admin/clinics/{id}/status|plan` endpoints forward the JWT from the
 HTTP-only cookie. Clinic and super-admin authorization must be enforced by the
 backend; the proxy only verifies that a token cookie is present.
+Page routing uses the stored account role for navigation and is not an
+authorization boundary; the backend must validate the JWT and enforce roles.
 
 Session management uses `GET /api/public/clinics/demo-dental/sessions` to
 load current sessions, `POST /api/clinics/demo-dental/sessions` to create one,

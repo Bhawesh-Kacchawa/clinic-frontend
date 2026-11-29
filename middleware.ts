@@ -1,13 +1,21 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { parseAccountMetadata } from "@/lib/account-metadata";
+import { protectedRouteRedirect } from "@/lib/role-routing";
 
 export function middleware(request: NextRequest) {
-  if (request.cookies.has("access_token")) {
-    return NextResponse.next();
-  }
-
-  return NextResponse.redirect(new URL("/login", request.url));
+  const account = parseAccountMetadata(
+    request.cookies.get("account_metadata")?.value,
+  );
+  const destination = protectedRouteRedirect(
+    request.nextUrl.pathname,
+    Boolean(request.cookies.get("access_token")?.value),
+    account?.role,
+  );
+  return destination
+    ? NextResponse.redirect(new URL(destination, request.url))
+    : NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  matcher: ["/dashboard/:path*", "/superadmin/:path*"],
 };
