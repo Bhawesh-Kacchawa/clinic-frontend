@@ -152,6 +152,8 @@ Success response: **200**. Returns an array of clinic objects:
 | `id` | UUID |
 | `name` | string |
 | `slug` | string |
+| `address` | string or `null` |
+| `phone` | string or `null` |
 | `status` | `"ACTIVE"`, `"SUSPENDED"`, or `"EXPIRED"` |
 | `plan` | string |
 | `planExpiryDate` | `YYYY-MM-DD` string or `null` |
@@ -167,6 +169,8 @@ Each doctor has `id: UUID`, `name: string`, `email: string`, and `active: boolea
     "id": "123e4567-e89b-12d3-a456-426614174000",
     "name": "Example Dental",
     "slug": "example-dental",
+    "address": "12 Example Road",
+    "phone": "+91-9876543210",
     "status": "ACTIVE",
     "plan": "BASIC",
     "planExpiryDate": "2027-11-29",
@@ -192,6 +196,8 @@ Success response: **201**. Request:
 | --- | --- |
 | `name` | string |
 | `slug` | string (lowercase letters, digits, and hyphens) |
+| `address` | string, optional (maximum 500 characters) |
+| `phone` | string, optional (maximum 30 characters) |
 | `plan` | string |
 | `planExpiryDate` | `YYYY-MM-DD` string or `null` |
 | `doctorName` | string |
@@ -202,6 +208,8 @@ Success response: **201**. Request:
 {
   "name": "Example Dental",
   "slug": "example-dental",
+  "address": "12 Example Road",
+  "phone": "+91-9876543210",
   "plan": "BASIC",
   "planExpiryDate": "2027-11-29",
   "doctorName": "Dr. Asha Patel",

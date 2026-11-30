@@ -17,6 +17,8 @@ type Doctor = {
 type AdminClinic = {
   id: string;
   name: string;
+  address?: string | null;
+  phone?: string | null;
   doctorEmail?: string | null;
   slug: string;
   status: ClinicStatus;
@@ -29,6 +31,8 @@ type AdminClinic = {
 
 type CreateClinicValues = {
   name: string;
+  address: string;
+  phone: string;
   slug: string;
   plan: string;
   planExpiryDate: string;
@@ -55,6 +59,8 @@ type Toast = {
 
 const emptyCreateForm: CreateClinicValues = {
   name: "",
+  address: "",
+  phone: "",
   slug: "",
   plan: "BASIC",
   planExpiryDate: "",
@@ -265,6 +271,8 @@ export function SuperAdminClinics() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...createValues,
+          address: createValues.address.trim() || null,
+          phone: createValues.phone.trim() || null,
           planExpiryDate: createValues.planExpiryDate || null,
         }),
       });
@@ -571,6 +579,22 @@ export function SuperAdminClinics() {
                       <p className="mt-1 text-sm text-slate-600">{clinic.slug}</p>
                     </div>
                     <div>
+                      <span className="text-sm font-medium text-slate-700">
+                        Phone number
+                      </span>
+                      <p className="mt-1 break-words text-sm text-slate-600">
+                        {clinic.phone || "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="text-sm font-medium text-slate-700">
+                        Address
+                      </span>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">
+                        {clinic.address || "—"}
+                      </p>
+                    </div>
+                    <div>
                       <label className="text-sm font-medium text-slate-700">
                         Status
                       </label>
@@ -831,6 +855,37 @@ export function SuperAdminClinics() {
                     slug: event.target.value,
                   }));
                 }}
+                className={inputClassName}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Phone number (optional)
+              <input
+                type="tel"
+                autoComplete="tel"
+                maxLength={30}
+                value={createValues.phone}
+                onChange={(event) =>
+                  setCreateValues((current) => ({
+                    ...current,
+                    phone: event.target.value,
+                  }))
+                }
+                className={inputClassName}
+              />
+            </label>
+            <label className="text-sm font-medium text-slate-700">
+              Address (optional)
+              <input
+                autoComplete="street-address"
+                maxLength={500}
+                value={createValues.address}
+                onChange={(event) =>
+                  setCreateValues((current) => ({
+                    ...current,
+                    address: event.target.value,
+                  }))
+                }
                 className={inputClassName}
               />
             </label>
