@@ -35,12 +35,14 @@ export function BookingFormModal({
   sessionId,
   sessionName,
   appointmentDate,
+  bookingEndpoint = "/api/public/bookings",
   open,
   onClose,
 }: {
   sessionId: string;
   sessionName: SessionName;
   appointmentDate: string;
+  bookingEndpoint?: string;
   open: boolean;
   onClose: () => void;
 }) {
@@ -84,7 +86,7 @@ export function BookingFormModal({
         ...(address ? { address } : {}),
       };
       const result = await apiFetch<CreateBookingResponse>(
-        "/api/public/bookings",
+        bookingEndpoint,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },

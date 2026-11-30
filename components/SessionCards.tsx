@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { BookingFormModal } from "@/components/BookingFormModal";
 import { BookingCountdown } from "@/components/BookingCountdown";
 import { apiFetch } from "@/lib/api";
@@ -34,11 +35,20 @@ export function SessionCards({
   slug,
   appointmentDate,
   initialSessions,
+  bookingEndpoint = "/api/public/bookings",
+  bookingAvailable = true,
+  bookingMessage,
+  bookingOpensAt,
 }: {
   slug: string;
   appointmentDate: string;
   initialSessions: SessionAvailability[];
+  bookingEndpoint?: string;
+  bookingAvailable?: boolean;
+  bookingMessage?: string;
+  bookingOpensAt?: string | null;
 }) {
+  const router = useRouter();
   const [sessions, setSessions] = useState(initialSessions);
   const [refreshError, setRefreshError] = useState<string | null>(null);
   const [bookingSession, setBookingSession] =
@@ -67,10 +77,31 @@ export function SessionCards({
     }
   }, [slug]);
 
+  const refreshClinicAvailability = useCallback(() => {
+    void refreshSessions();
+    router.refresh();
+  }, [refreshSessions, router]);
+
   const sessionsByName = new Map(sessions.map((session) => [session.name, session]));
 
   return (
     <>
+      {!bookingAvailable && (
+        <div
+          role="status"
+          className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900"
+        >
+          <p>{bookingMessage}</p>
+          {bookingOpensAt && (
+            <BookingCountdown
+              bookingOpensAt={bookingOpensAt}
+              serverTime={new Date().toISOString()}
+              onComplete={refreshClinicAvailability}
+              messagePrefix="Appointments start in"
+            />
+          )}
+        </div>
+      )}
       {refreshError && (
         <p
           role="alert"
@@ -133,7 +164,9 @@ export function SessionCards({
                     </span>{" "}
                     {session.slotsLeft === 1 ? "slot" : "slots"} left
                   </p>
-                  {session.status === "open" && session.slotsLeft > 0 && (
+                  {bookingAvailable &&
+                    session.status === "open" &&
+                    session.slotsLeft > 0 && (
                     <button
                       type="button"
                       onClick={() => setBookingSession(session)}
@@ -142,7 +175,8 @@ export function SessionCards({
                       Book this session
                     </button>
                   )}
-                  {session.status === "opens-soon" &&
+                  {bookingAvailable &&
+                    session.status === "opens-soon" &&
                     session.bookingOpensAt &&
                     session.serverTime && (
                     <BookingCountdown
@@ -161,11 +195,12 @@ export function SessionCards({
           );
         })}
       </div>
-      {bookingSession && (
+      {bookingAvailable && bookingSession && (
         <BookingFormModal
           sessionId={bookingSession.sessionId}
           sessionName={bookingSession.name}
           appointmentDate={appointmentDate}
+          bookingEndpoint={bookingEndpoint}
           open
           onClose={() => setBookingSession(null)}
         />

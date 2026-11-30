@@ -1,4 +1,6 @@
-import { getBackendUrl } from "@/lib/backend-url";
+export const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/+$/, "") ||
+  "http://localhost:8080";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -30,7 +32,11 @@ export async function apiFetch<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const baseUrl =
+<<<<<<< HEAD
     typeof window === "undefined" ? getBackendUrl() : "/api/proxy";
+=======
+    typeof window === "undefined" ? API_BASE_URL : "/api/proxy";
+>>>>>>> multi-clinic
   const url = `${baseUrl.replace(/\/+$/, "")}/${path.replace(/^\/+/, "")}`;
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");

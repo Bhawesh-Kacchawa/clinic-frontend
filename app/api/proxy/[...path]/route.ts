@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { getBackendUrl } from "@/lib/backend-url";
+import { API_BASE_URL } from "@/lib/api";
 
 type RouteContext = {
   params: Promise<{ path: string[] }>;
@@ -22,6 +22,53 @@ async function proxy(request: NextRequest, { params }: RouteContext) {
     path[1] === "public" &&
     path[2] === "clinics" &&
     path[4] === "sessions";
+  const isPublicClinic =
+    request.method === "GET" &&
+    path.length === 4 &&
+    path[0] === "api" &&
+    path[1] === "public" &&
+    path[2] === "clinics" &&
+    path[3].length > 0;
+  const isPublicClinicAppointment =
+    request.method === "POST" &&
+    path.length === 5 &&
+    path[0] === "api" &&
+    path[1] === "public" &&
+    path[2] === "clinics" &&
+    path[3].length > 0 &&
+    path[4] === "appointments";
+  const isClinicSettings =
+    path.length === 3 &&
+    path[0] === "api" &&
+    path[1] === "clinic" &&
+    path[2] === "settings" &&
+    ["GET", "PUT"].includes(request.method);
+  const isAdminClinicList =
+    path.length === 3 &&
+    path[0] === "api" &&
+    path[1] === "admin" &&
+    path[2] === "clinics" &&
+    ["GET", "POST"].includes(request.method);
+  const isAdminClinicStatusUpdate =
+    request.method === "PATCH" &&
+    path.length === 5 &&
+    path[0] === "api" &&
+    path[1] === "admin" &&
+    path[2] === "clinics" &&
+    path[3].length > 0 &&
+    path[4] === "status";
+  const isAdminClinicPlanUpdate =
+    request.method === "PATCH" &&
+    path.length === 5 &&
+    path[0] === "api" &&
+    path[1] === "admin" &&
+    path[2] === "clinics" &&
+    path[3].length > 0 &&
+    path[4] === "plan";
+  const isAdminClinicManagement =
+    isAdminClinicList ||
+    isAdminClinicStatusUpdate ||
+    isAdminClinicPlanUpdate;
   const isClinicBookings =
     request.method === "GET" &&
     path.length === 4 &&
@@ -82,6 +129,10 @@ async function proxy(request: NextRequest, { params }: RouteContext) {
     !isBookingCreate &&
     !isBookingLookup &&
     !isClinicSessions &&
+    !isPublicClinic &&
+    !isPublicClinicAppointment &&
+    !isClinicSettings &&
+    !isAdminClinicManagement &&
     !isClinicBookings &&
     !isClinicBookingDelete &&
     !isClinicSessionManagement &&
@@ -91,9 +142,15 @@ async function proxy(request: NextRequest, { params }: RouteContext) {
   }
 
   const headers = new Headers({ Accept: "application/json" });
-  if (isClinicSessionManagement || isQueueAction || isClinicBookings) {
+  const isAuthenticatedRoute =
+    isClinicSettings ||
+    isAdminClinicManagement ||
+    isClinicSessionManagement ||
+    isQueueAction ||
+    isClinicBookings;
+  if (isAuthenticatedRoute) {
     const token = request.cookies.get("access_token")?.value;
-    if (!token && (isClinicSessionManagement || isQueueAction || isClinicBookings)) {
+    if (!token) {
       return Response.json({ message: "Authentication required." }, { status: 401 });
     }
     headers.set("Authorization", `Bearer ${token}`);
@@ -166,7 +223,11 @@ async function proxy(request: NextRequest, { params }: RouteContext) {
     (isClinicBookings
       ? "api/staff/bookings"
       : path.map(encodeURIComponent).join("/"));
+<<<<<<< HEAD
   const upstreamUrl = `${getBackendUrl().replace(/\/+$/, "")}/${upstreamPath}${request.nextUrl.search}`;
+=======
+  const upstreamUrl = `${API_BASE_URL}/${upstreamPath}${request.nextUrl.search}`;
+>>>>>>> multi-clinic
   const contentType = request.headers.get("content-type");
   if (contentType && !queueActionPath) headers.set("Content-Type", contentType);
 

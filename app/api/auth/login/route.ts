@@ -1,11 +1,20 @@
 import { NextResponse } from "next/server";
-import { getBackendUrl } from "@/lib/backend-url";
+import { API_BASE_URL } from "@/lib/api";
 
 const AUTH_COOKIE = "access_token";
+const ACCOUNT_COOKIE = "account_metadata";
 
 type LoginPayload = {
   email?: unknown;
   password?: unknown;
+};
+
+type LoginAccountDetails = {
+  role: string;
+  clinicId: string | null;
+  clinicName: string | null;
+  planExpired: boolean | null;
+  daysLeft: number | null;
 };
 
 function getMessage(payload: unknown, fallback: string): string {
@@ -47,7 +56,7 @@ export async function POST(request: Request) {
   let upstream: Response;
   try {
     upstream = await fetch(
-      `${getBackendUrl().replace(/\/+$/, "")}/api/auth/login`,
+      `${API_BASE_URL}/api/auth/login`,
       {
         method: "POST",
         headers: {
@@ -87,10 +96,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const token =
+  const loginResponse =
     typeof upstreamPayload === "object" && upstreamPayload !== null
-      ? (upstreamPayload as Record<string, unknown>).token
-      : undefined;
+      ? (upstreamPayload as Record<string, unknown>)
+      : {};
+  const token = loginResponse.token;
 
   if (typeof token !== "string" || !token) {
     return NextResponse.json(
@@ -99,8 +109,42 @@ export async function POST(request: Request) {
     );
   }
 
-  const response = NextResponse.json({ authenticated: true });
+  if (
+    typeof loginResponse.role !== "string" ||
+    (typeof loginResponse.clinicId !== "string" &&
+      loginResponse.clinicId !== null) ||
+    (typeof loginResponse.clinicName !== "string" &&
+      loginResponse.clinicName !== null) ||
+    (typeof loginResponse.planExpired !== "boolean" &&
+      loginResponse.planExpired !== null) ||
+    (typeof loginResponse.daysLeft !== "number" &&
+      loginResponse.daysLeft !== null)
+  ) {
+    return NextResponse.json(
+      { message: "The authentication service returned incomplete account details." },
+      { status: 502 },
+    );
+  }
+
+  const accountDetails: LoginAccountDetails = {
+    role: loginResponse.role,
+    clinicId: loginResponse.clinicId,
+    clinicName: loginResponse.clinicName,
+    planExpired: loginResponse.planExpired,
+    daysLeft: loginResponse.daysLeft,
+  };
+  const response = NextResponse.json({
+    authenticated: true,
+    ...accountDetails,
+  });
   response.cookies.set(AUTH_COOKIE, token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    path: "/",
+    maxAge: 60 * 60 * 8,
+  });
+  response.cookies.set(ACCOUNT_COOKIE, JSON.stringify(accountDetails), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",

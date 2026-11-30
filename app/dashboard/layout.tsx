@@ -1,14 +1,67 @@
+import { cookies } from "next/headers";
 import { DashboardNav } from "@/components/DashboardNav";
+import {
+  parseAccountMetadata,
+  type AccountMetadata,
+} from "@/lib/account-metadata";
 
-export default function DashboardLayout({
+type PlanNotice = {
+  message: string;
+  style: string;
+  role: "alert" | "status";
+};
+
+function getPlanNotice(account: AccountMetadata | null): PlanNotice | null {
+  if (
+    !account ||
+    (account.role !== "DOCTOR" && account.role !== "RECEPTIONIST")
+  ) {
+    return null;
+  }
+
+  if (account.planExpired === true) {
+    return {
+      message: "Your plan has expired. Patient booking is paused. Contact support.",
+      style: "border-red-200 bg-red-50 text-red-800",
+      role: "alert",
+    };
+  }
+
+  if (account.daysLeft !== null && account.daysLeft <= 7) {
+    return {
+      message: `Your plan expires in ${account.daysLeft} days.`,
+      style: "border-amber-200 bg-amber-50 text-amber-900",
+      role: "status",
+    };
+  }
+
+  return null;
+}
+
+export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const account = parseAccountMetadata(
+    (await cookies()).get("account_metadata")?.value,
+  );
+  const planNotice = getPlanNotice(account);
+
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 sm:flex-row">
-      <DashboardNav />
-      <div className="min-w-0 flex-1">{children}</div>
+      <DashboardNav role={account?.role ?? null} />
+      <div className="min-w-0 flex-1">
+        {planNotice && (
+          <div
+            role={planNotice.role}
+            className={`border-b px-4 py-2 text-sm font-medium ${planNotice.style}`}
+          >
+            {planNotice.message}
+          </div>
+        )}
+        {children}
+      </div>
     </div>
   );
 }
