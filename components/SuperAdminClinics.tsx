@@ -5,16 +5,26 @@ import { QRCodeCanvas } from "qrcode.react";
 import { apiFetch } from "@/lib/api";
 
 type ClinicStatus = "ACTIVE" | "SUSPENDED" | "EXPIRED";
+type StatusFilter = "ALL" | ClinicStatus;
+
+type Doctor = {
+  id: string;
+  name: string;
+  email: string;
+  active: boolean;
+};
 
 type AdminClinic = {
   id: string;
   name: string;
+  doctorEmail?: string | null;
   slug: string;
   status: ClinicStatus;
   plan: string;
   planExpiryDate: string | null;
   messagingEnabled: boolean;
   appointmentsThisMonth: number;
+  doctors?: Doctor[];
 };
 
 type CreateClinicValues = {
@@ -33,6 +43,11 @@ type PlanValues = {
   messagingEnabled: boolean;
 };
 
+type DoctorEditValues = {
+  email: string;
+  password: string;
+};
+
 type Toast = {
   type: "success" | "error";
   message: string;
@@ -46,6 +61,11 @@ const emptyCreateForm: CreateClinicValues = {
   doctorName: "",
   doctorEmail: "",
   tempPassword: "",
+};
+
+const emptyDoctorForm: DoctorEditValues = {
+  email: "",
+  password: "",
 };
 
 const inputClassName =
@@ -64,6 +84,10 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
+function getPasswordByteLength(password: string): number {
+  return new TextEncoder().encode(password).length;
+}
+
 export function SuperAdminClinics() {
   const [clinics, setClinics] = useState<AdminClinic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,6 +97,9 @@ export function SuperAdminClinics() {
   const [createOpen, setCreateOpen] = useState(false);
   const [createValues, setCreateValues] = useState(emptyCreateForm);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [planFilter, setPlanFilter] = useState("ALL");
+  const [expandedClinicId, setExpandedClinicId] = useState<string | null>(null);
   const [planClinic, setPlanClinic] = useState<AdminClinic | null>(null);
   const [planValues, setPlanValues] = useState<PlanValues>({
     plan: "BASIC",
@@ -83,9 +110,13 @@ export function SuperAdminClinics() {
   const [siteOrigin, setSiteOrigin] = useState(
     () => process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "",
   );
+  const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
+  const [editingClinicId, setEditingClinicId] = useState<string | null>(null);
+  const [doctorValues, setDoctorValues] = useState(emptyDoctorForm);
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const planDialogRef = useRef<HTMLDialogElement>(null);
   const bookingDialogRef = useRef<HTMLDialogElement>(null);
+  const editDialogRef = useRef<HTMLDialogElement>(null);
 
   const planOptions = useMemo(
     () =>
@@ -103,6 +134,15 @@ export function SuperAdminClinics() {
         return left.localeCompare(right);
       }),
     [clinics],
+  );
+  const filteredClinics = useMemo(
+    () =>
+      clinics.filter(
+        (clinic) =>
+          (statusFilter === "ALL" || clinic.status === statusFilter) &&
+          (planFilter === "ALL" || clinic.plan === planFilter),
+      ),
+    [clinics, planFilter, statusFilter],
   );
   const bookingLink = bookingClinic && siteOrigin
     ? `${siteOrigin}/c/${encodeURIComponent(bookingClinic.slug)}`
@@ -155,6 +195,13 @@ export function SuperAdminClinics() {
   }, [bookingClinic]);
 
   useEffect(() => {
+    const dialog = editDialogRef.current;
+    if (!dialog) return;
+    if (editingDoctor && editingClinicId && !dialog.open) dialog.showModal();
+    else if ((!editingDoctor || !editingClinicId) && dialog.open) dialog.close();
+  }, [editingDoctor, editingClinicId]);
+
+  useEffect(() => {
     if (!siteOrigin) setSiteOrigin(window.location.origin);
   }, [siteOrigin]);
 
@@ -177,6 +224,15 @@ export function SuperAdminClinics() {
       messagingEnabled: clinic.messagingEnabled,
     });
     setPlanClinic(clinic);
+  }
+
+  function openEditDoctorDialog(clinic: AdminClinic, doctor: Doctor) {
+    setEditingClinicId(clinic.id);
+    setEditingDoctor(doctor);
+    setDoctorValues({
+      email: doctor.email,
+      password: "",
+    });
   }
 
   async function refreshAfterAction(successMessage: string) {
@@ -290,6 +346,61 @@ export function SuperAdminClinics() {
     }
   }
 
+  async function updateDoctor(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingDoctor || !editingClinicId) return;
+
+    if (doctorValues.password && getPasswordByteLength(doctorValues.password) > 72) {
+      setToast({
+        type: "error",
+        message: "Password must not exceed 72 UTF-8 bytes.",
+      });
+      return;
+    }
+
+    const payload: Record<string, string> = {};
+    if (doctorValues.email !== editingDoctor.email) {
+      payload.email = doctorValues.email;
+    }
+    if (doctorValues.password) {
+      payload.password = doctorValues.password;
+    }
+
+    if (Object.keys(payload).length === 0) {
+      setToast({
+        type: "error",
+        message: "No changes to save.",
+      });
+      return;
+    }
+
+    setBusy(true);
+    setToast(null);
+    try {
+      const updated = await apiFetch<Doctor>(
+        `/api/admin/clinics/${encodeURIComponent(editingClinicId)}/doctors/${encodeURIComponent(editingDoctor.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      setEditingDoctor(updated);
+      setDoctorValues({
+        email: updated.email,
+        password: "",
+      });
+      setToast({ type: "success", message: "Doctor updated." });
+    } catch (error) {
+      setToast({
+        type: "error",
+        message: errorMessage(error, "Unable to update doctor."),
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function downloadBookingQr() {
     const canvas = bookingDialogRef.current?.querySelector("canvas");
     if (!canvas || !bookingClinic) {
@@ -334,6 +445,39 @@ export function SuperAdminClinics() {
         </button>
       </div>
 
+      <div className="mt-4 flex flex-wrap gap-4">
+        <label className="block text-sm font-medium text-slate-700">
+           <span className="ml-2"> Status : </span> 
+          <select
+            value={statusFilter}
+            onChange={(event) =>
+              setStatusFilter(event.target.value as StatusFilter)
+            }
+            className={`${inputClassName} sm:w-56`}
+          >
+            <option value="ALL">All statuses</option>
+            <option value="ACTIVE">Active</option>
+            <option value="SUSPENDED">Suspended</option>
+            <option value="EXPIRED">Expired</option>
+          </select>
+        </label>
+        <label className="block text-sm font-medium text-slate-700">
+          <span className="ml-2"> Plan : </span> 
+          <select
+            value={planFilter}
+            onChange={(event) => setPlanFilter(event.target.value)}
+            className={`${inputClassName} sm:w-56`}
+          >
+            <option value="ALL">All plans</option>
+            {planOptions.map((plan) => (
+              <option key={plan} value={plan}>
+                {plan}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
       {loadError && (
         <div
           role="alert"
@@ -351,96 +495,195 @@ export function SuperAdminClinics() {
         </div>
       )}
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full min-w-[1200px] divide-y divide-slate-200 text-left">
-          <thead className="bg-slate-50 text-sm text-slate-600">
-            <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">Name</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Slug</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Plan</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Expiry date</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Appointments this month</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Messaging</th>
-              <th scope="col" className="px-4 py-3 font-semibold">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 text-sm">
-            {loading ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-6 text-slate-600">
-                  Loading clinics…
-                </td>
-              </tr>
-            ) : clinics.length === 0 ? (
-              <tr>
-                <td colSpan={8} className="px-4 py-6 text-slate-600">
-                  No clinics found.
-                </td>
-              </tr>
-            ) : (
-              clinics.map((clinic) => (
-                <tr key={clinic.id}>
-                  <td className="px-4 py-4 font-semibold text-slate-900">
-                    {clinic.name}
-                  </td>
-                  <td className="px-4 py-4 text-slate-600">{clinic.slug}</td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        clinic.status === "ACTIVE"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : clinic.status === "SUSPENDED"
-                            ? "bg-amber-100 text-amber-800"
-                            : "bg-slate-100 text-slate-700"
-                      }`}
-                    >
-                      {clinic.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-slate-700">{clinic.plan}</td>
-                  <td className="px-4 py-4 text-slate-600">
-                    {clinic.planExpiryDate ?? "—"}
-                  </td>
-                  <td className="px-4 py-4 text-slate-600">
-                    {clinic.appointmentsThisMonth}
-                  </td>
-                  <td className="px-4 py-4 text-slate-600">
-                    {clinic.messagingEnabled ? "On" : "Off"}
-                  </td>
-                  <td className="px-4 py-4">
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setBookingClinic(clinic)}
-                        disabled={busy}
-                        className="rounded-lg border border-cyan-300 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
+      <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        {loading ? (
+          <div className="px-4 py-6 text-center text-slate-600">
+            Loading clinics…
+          </div>
+        ) : clinics.length === 0 ? (
+          <div className="px-4 py-6 text-center text-slate-600">
+            No clinics found.
+          </div>
+        ) : filteredClinics.length === 0 ? (
+          <div className="px-4 py-6 text-center text-slate-600">
+            No clinics match the selected filters.
+          </div>
+        ) : (
+          filteredClinics.map((clinic, index) => (
+            <div key={clinic.id} className={index > 0 ? "border-t border-slate-200" : ""}>
+              <button
+                type="button"
+                onClick={() =>
+                  setExpandedClinicId(
+                    expandedClinicId === clinic.id ? null : clinic.id
+                  )
+                }
+                className="w-full px-4 py-4 text-left transition hover:bg-slate-50 focus:outline-none"
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3">
+                      <svg
+                        className={`h-5 w-5 shrink-0 text-slate-400 transition ${
+                          expandedClinicId === clinic.id ? "rotate-180" : ""
+                        }`}
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
                       >
-                        Booking link
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void updateStatus(clinic)}
-                        disabled={busy}
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        {clinic.status === "ACTIVE" ? "Suspend" : "Activate"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openPlanDialog(clinic)}
-                        disabled={busy}
-                        className="rounded-lg border border-cyan-300 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
-                      >
-                        Extend plan
-                      </button>
+                        <path d="M19 9l-7 7-7-7" />
+                      </svg>
+                      <h3 className="text-lg font-semibold text-slate-900">
+                        {clinic.name}
+                      </h3>
                     </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+                    <div className="mt-2 flex flex-wrap items-center gap-3 pl-8">
+                      <span className="text-sm text-slate-600">
+                        {clinic.slug}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          clinic.status === "ACTIVE"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : clinic.status === "SUSPENDED"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {clinic.status}
+                      </span>
+                      <span className="text-sm text-slate-600">
+                        {clinic.plan}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </button>
+
+              {expandedClinicId === clinic.id && (
+                <div className="space-y-5 border-t border-slate-200 bg-slate-50 px-4 py-6">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Slug
+                      </label>
+                      <p className="mt-1 text-sm text-slate-600">{clinic.slug}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Status
+                      </label>
+                      <p className="mt-1">
+                        <span
+                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            clinic.status === "ACTIVE"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : clinic.status === "SUSPENDED"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {clinic.status}
+                        </span>
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Plan
+                      </label>
+                      <p className="mt-1 text-sm text-slate-600">{clinic.plan}</p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Plan Expiry Date
+                      </label>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {clinic.planExpiryDate ?? "—"}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Appointments This Month
+                      </label>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {clinic.appointmentsThisMonth}
+                      </p>
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium text-slate-700">
+                        Messaging
+                      </label>
+                      <p className="mt-1 text-sm text-slate-600">
+                        {clinic.messagingEnabled ? "Enabled" : "Disabled"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {clinic.doctors && clinic.doctors.length > 0 && (
+                    <div className="rounded-lg border border-slate-200 bg-white p-4">
+                      <h4 className="mb-3 font-semibold text-slate-900">
+                        Doctors
+                      </h4>
+                      <div className="space-y-2">
+                        {clinic.doctors.map((doctor) => (
+                          <div
+                            key={doctor.id}
+                            className="flex items-start justify-between gap-4 rounded border border-slate-200 p-3"
+                          >
+                            <div>
+                              <div className="font-medium text-slate-900">
+                                {doctor.name}
+                              </div>
+                              <div className="text-sm text-slate-600">
+                                {doctor.email}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => openEditDoctorDialog(clinic, doctor)}
+                              disabled={busy}
+                              className="whitespace-nowrap rounded-lg border border-cyan-300 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap gap-2 pt-3">
+                    <button
+                      type="button"
+                      onClick={() => setBookingClinic(clinic)}
+                      disabled={busy}
+                      className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Booking link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void updateStatus(clinic)}
+                      disabled={busy}
+                      className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {clinic.status === "ACTIVE" ? "Suspend" : "Activate"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openPlanDialog(clinic)}
+                      disabled={busy}
+                      className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      Extend plan
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          ))
+        )}
       </div>
 
       <dialog
@@ -773,6 +1016,120 @@ export function SuperAdminClinics() {
               {busy ? "Saving…" : "Save plan"}
             </button>
           </form>
+        )}
+      </dialog>
+
+      <dialog
+        ref={editDialogRef}
+        aria-labelledby="edit-doctor-title"
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
+        onCancel={(event) => {
+          event.preventDefault();
+          if (!busy) {
+            setEditingDoctor(null);
+            setEditingClinicId(null);
+          }
+        }}
+        onClick={(event) => {
+          if (event.target === event.currentTarget && !busy) {
+            setEditingDoctor(null);
+            setEditingClinicId(null);
+          }
+        }}
+      >
+        {editingDoctor && editingClinicId && (
+          <div className="space-y-5 p-6 sm:p-8">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 id="edit-doctor-title" className="text-2xl font-semibold">
+                  Edit Doctor
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  {editingDoctor.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close edit dialog"
+                onClick={() => {
+                  setEditingDoctor(null);
+                  setEditingClinicId(null);
+                }}
+                disabled={busy}
+                className="rounded-lg px-3 py-1 text-xl leading-6 text-slate-500 hover:bg-slate-100 disabled:opacity-50"
+              >
+                &times;
+              </button>
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Status:</span>
+                <span
+                  className={`font-semibold ${
+                    editingDoctor.active
+                      ? "text-emerald-800"
+                      : "text-slate-700"
+                  }`}
+                >
+                  {editingDoctor.active ? "Active" : "Inactive"}
+                </span>
+              </div>
+            </div>
+
+            <form onSubmit={updateDoctor} className="space-y-5">
+              <label className="block text-sm font-medium text-slate-700">
+                Email
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  value={doctorValues.email}
+                  onChange={(event) =>
+                    setDoctorValues((current) => ({
+                      ...current,
+                      email: event.target.value,
+                    }))
+                  }
+                  className={inputClassName}
+                />
+              </label>
+
+              <label className="block text-sm font-medium text-slate-700">
+                New password (optional)
+                <input
+                  type="password"
+                  maxLength={72}
+                  autoComplete="new-password"
+                  value={doctorValues.password}
+                  onChange={(event) => {
+                    const newPassword = event.target.value;
+                    if (getPasswordByteLength(newPassword) <= 72) {
+                      setDoctorValues((current) => ({
+                        ...current,
+                        password: newPassword,
+                      }));
+                    }
+                  }}
+                  placeholder="Leave blank to keep current password"
+                  className={inputClassName}
+                />
+                {doctorValues.password && (
+                  <p className="mt-1 text-xs text-slate-500">
+                    {getPasswordByteLength(doctorValues.password)} / 72 bytes
+                  </p>
+                )}
+              </label>
+
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+              >
+                {busy ? "Saving…" : "Save changes"}
+              </button>
+            </form>
+          </div>
         )}
       </dialog>
     </>

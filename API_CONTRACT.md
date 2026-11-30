@@ -157,6 +157,9 @@ Success response: **200**. Returns an array of clinic objects:
 | `planExpiryDate` | `YYYY-MM-DD` string or `null` |
 | `messagingEnabled` | boolean |
 | `appointmentsThisMonth` | integer |
+| `doctors` | array of doctor objects |
+
+Each doctor has `id: UUID`, `name: string`, `email: string`, and `active: boolean`.
 
 ```json
 [
@@ -168,7 +171,15 @@ Success response: **200**. Returns an array of clinic objects:
     "plan": "BASIC",
     "planExpiryDate": "2027-11-29",
     "messagingEnabled": true,
-    "appointmentsThisMonth": 42
+    "appointmentsThisMonth": 42,
+    "doctors": [
+      {
+        "id": "123e4567-e89b-12d3-a456-426614174003",
+        "name": "Dr. Example",
+        "email": "doctor@example.com",
+        "active": true
+      }
+    ]
   }
 ]
 ```
@@ -227,6 +238,35 @@ Success response: **200**, with a clinic object. Request:
 `plan` is a string, `planExpiryDate` is a date string or `null`, and
 `messagingEnabled` is a boolean.
 
+## `PATCH /api/admin/clinics/{clinicId}/doctors/{doctorId}`
+
+Success response: **200**. Send only the fields being changed. Request:
+
+| Field | Type | Optional |
+| --- | --- | --- |
+| `email` | string | yes |
+| `password` | string (max 72 UTF-8 bytes) | yes |
+
+```json
+{
+  "email": "doctor@example.com",
+  "password": "new-password"
+}
+```
+
+Response contains the updated doctor's id, name, email, and active status (not password):
+
+```json
+{
+  "id": "123e4567-e89b-12d3-a456-426614174003",
+  "name": "Dr. Example",
+  "email": "doctor@example.com",
+  "active": true
+}
+```
+
+Errors: **401** unauthorized, **403** forbidden, **404** clinic or doctor not found, **409** duplicate email.
+
 ## Error responses
 
 Application-defined errors use this JSON shape:
@@ -238,6 +278,8 @@ Application-defined errors use this JSON shape:
 | Error | Status | Body |
 | --- | ---: | --- |
 | Clinic not found | 404 | `{"code":"NOT_FOUND","message":"Clinic not found."}` |
+| Doctor not found | 404 | `{"code":"NOT_FOUND","message":"Doctor not found."}` |
+| Duplicate email | 409 | `{"code":"DUPLICATE_EMAIL","message":"Email already in use."}` |
 | Booking unavailable | 403 | `{"code":"BOOKING_UNAVAILABLE","message":"Booking is temporarily unavailable"}` |
 
 The booking-unavailable message is dynamic. Depending on clinic/session

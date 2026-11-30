@@ -27,18 +27,18 @@ const navigation = [
   },
 ];
 
-const settingsNavigation = {
-  href: "/dashboard/settings",
-  label: "Settings",
-  icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.77.34l-.06.06h-3.4l-.05-.08a1.7 1.7 0 0 0-1.48-.86 1.7 1.7 0 0 0-.88.25l-.07.04-2.94-1.7.02-.08a1.7 1.7 0 0 0-.34-1.77l-.06-.06v-3.4l.08-.05a1.7 1.7 0 0 0 .61-2.36l-.04-.07 1.7-2.94.08.02a1.7 1.7 0 0 0 1.77-.34l.06-.06h3.4l.05.08a1.7 1.7 0 0 0 2.36.61l.07-.04 2.94 1.7-.02.08a1.7 1.7 0 0 0 .34 1.77l.06.06v3.4l-.08.05a1.7 1.7 0 0 0-.97 1.48Z",
-};
+// const settingsNavigation = {
+//   href: "/dashboard/settings",
+//   label: "Settings",
+//   icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.77.34l-.06.06h-3.4l-.05-.08a1.7 1.7 0 0 0-1.48-.86 1.7 1.7 0 0 0-.88.25l-.07.04-2.94-1.7.02-.08a1.7 1.7 0 0 0-.34-1.77l-.06-.06v-3.4l.08-.05a1.7 1.7 0 0 0 .61-2.36l-.04-.07 1.7-2.94.08.02a1.7 1.7 0 0 0 1.77-.34l.06-.06h3.4l.05.08a1.7 1.7 0 0 0 2.36.61l.07-.04 2.94 1.7-.02.08a1.7 1.7 0 0 0 .34 1.77l.06.06v3.4l-.08.05a1.7 1.7 0 0 0-.97 1.48Z",
+// };
 
 export function DashboardNav({ role }: { role: string | null }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const navigationItems =
     role === "DOCTOR"
-      ? [navigation[0], settingsNavigation, ...navigation.slice(1)]
+      ? [navigation[0], /*settingsNavigation,*/ ...navigation.slice(1)]
       : navigation;
 
   useEffect(() => {
