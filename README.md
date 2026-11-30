@@ -39,13 +39,13 @@ file is not proof of booking; staff should verify it against the queue.
 
 The login route sends credentials to `POST /api/auth/login` on the backend
 using `{ "email": "...", "password": "..." }`. The backend should return a
-`token` field containing the JWT plus `role`, `clinicId`, `clinicName`,
+`token` field containing the JWT plus `role`, `clinicId`, `clinicName`, `clinicSlug`,
 `planExpired`, and `daysLeft`. The frontend stores the JWT in an HTTP-only,
 SameSite=Lax cookie and returns the account fields (not the token) in its login
 response. All server-side API requests and the API proxy use
 `NEXT_PUBLIC_API_BASE_URL` as their backend origin. Browser requests continue
 to use the same-origin proxy so the HTTP-only auth cookie is forwarded safely.
-The login route also stores `role`, `clinicId`, `clinicName`, `planExpired`,
+The login route also stores `role`, `clinicId`, `clinicName`, `clinicSlug`, `planExpired`,
 and `daysLeft` in an HTTP-only `account_metadata` cookie; the existing
 `access_token` cookie storage is unchanged.
 
@@ -60,12 +60,15 @@ backend; the proxy only verifies that a token cookie is present.
 Page routing uses the stored account role for navigation and is not an
 authorization boundary; the backend must validate the JWT and enforce roles.
 
-Session management uses `GET /api/public/clinics/demo-dental/sessions` to
-load current sessions, `POST /api/clinics/demo-dental/sessions` to create one,
-`PUT /api/clinics/demo-dental/sessions/{MORNING|EVENING}` to edit one, and
-`PATCH /api/clinics/demo-dental/sessions/{MORNING|EVENING}/status` with a
+Session management uses the signed-in clinic's slug for
+`GET /api/public/clinics/{clinicSlug}/sessions` to load current sessions,
+`POST /api/clinics/{clinicSlug}/sessions` to create one,
+`PUT /api/clinics/{clinicSlug}/sessions/{MORNING|EVENING}` to edit one, and
+`PATCH /api/clinics/{clinicSlug}/sessions/{MORNING|EVENING}/status` with a
 `bookingStatus` of `OPEN`, `PAUSED`, or `CLOSED` to update booking availability.
 Management requests forward the JWT as a bearer token on the server.
+Staff signed in before their account metadata included the slug must sign in
+again to manage sessions.
 
 The patient list uses `GET /api/staff/bookings?date=YYYY-MM-DD` with the staff
 JWT. It defaults to today's date in the clinic's Asia/Kolkata time zone.

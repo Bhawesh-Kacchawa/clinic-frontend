@@ -17,6 +17,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 | `role` | `"DOCTOR"`, `"RECEPTIONIST"`, or `"SUPER_ADMIN"` |
 | `clinicId` | UUID or `null` |
 | `clinicName` | string or `null` |
+| `clinicSlug` | string or `null` |
 | `planExpired` | boolean or `null` |
 | `daysLeft` | integer or `null` |
 
@@ -29,6 +30,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
   "role": "DOCTOR",
   "clinicId": "123e4567-e89b-12d3-a456-426614174000",
   "clinicName": "Example Dental",
+  "clinicSlug": "example-dental",
   "planExpired": false,
   "daysLeft": 18
 }
@@ -37,6 +39,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 For super-admin, clinic fields are `null`; `daysLeft` is also `null` when no
 plan expiry date is set. A suspended or expired clinic, or a plan expiry date
 before today in Asia/Kolkata, sets `planExpired` to `true`.
+Clinic staff must receive their clinic's slug in `clinicSlug`.
 
 ## `GET /api/public/clinics/{slug}`
 
