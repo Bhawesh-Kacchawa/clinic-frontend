@@ -197,6 +197,13 @@ Success response: **201**. Request:
 | `doctorName` | string |
 | `doctorEmail` | email string |
 | `tempPassword` | string |
+| `bookingOpenTime` | local-time string |
+| `sessions` | array of initial session objects |
+
+Each initial session has `type: "MORNING" | "EVENING"`, `startTime` and
+`endTime` as local-time strings, and `maxAppointments` as a positive integer.
+Clinic creation initializes the clinic with the supplied booking-open time and
+session schedule.
 
 ```json
 {
@@ -206,7 +213,22 @@ Success response: **201**. Request:
   "planExpiryDate": "2027-11-29",
   "doctorName": "Dr. Asha Patel",
   "doctorEmail": "asha@example.test",
-  "tempPassword": "temporary-password"
+  "tempPassword": "temporary-password",
+  "bookingOpenTime": "08:00",
+  "sessions": [
+    {
+      "type": "MORNING",
+      "startTime": "09:00",
+      "endTime": "13:00",
+      "maxAppointments": 20
+    },
+    {
+      "type": "EVENING",
+      "startTime": "17:00",
+      "endTime": "21:00",
+      "maxAppointments": 20
+    }
+  ]
 }
 ```
 

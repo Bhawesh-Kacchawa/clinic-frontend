@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  bookingConfirmationUrl,
+  clinicHomeUrl,
   clinicToday,
   formatClinicDate,
   formatPatientAddress,
@@ -9,6 +11,19 @@ import {
   tokenText,
   truncatePatientAddress,
 } from "../lib/patient-bookings.ts";
+
+test("booking confirmation links back to the clinic that made the booking", () => {
+  const url = new URL(bookingConfirmationUrl("booking/id", "my-clinic"), "https://example.test");
+  assert.equal(url.pathname, "/t/booking%2Fid");
+  assert.equal(clinicHomeUrl(url.searchParams.get("clinic")), "/c/my-clinic");
+  assert.equal(clinicHomeUrl("other-clinic"), "/c/other-clinic");
+});
+
+test("invalid or missing clinic slugs do not produce a home link", () => {
+  assert.equal(clinicHomeUrl(undefined), null);
+  assert.equal(clinicHomeUrl("../demo-dental"), null);
+  assert.equal(clinicHomeUrl(["my-clinic", "other-clinic"]), null);
+});
 
 test("clinic date follows the clinic time zone", () => {
   assert.equal(clinicToday(new Date("2026-11-16T20:00:00Z")), "2026-11-17");

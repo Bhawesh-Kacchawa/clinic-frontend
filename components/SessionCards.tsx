@@ -197,6 +197,7 @@ export function SessionCards({
       </div>
       {bookingAvailable && bookingSession && (
         <BookingFormModal
+          slug={slug}
           sessionId={bookingSession.sessionId}
           sessionName={bookingSession.name}
           appointmentDate={appointmentDate}

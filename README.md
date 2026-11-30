@@ -26,6 +26,9 @@ The app currently provides:
 - `/c/demo-dental/bookings` — today's clinic booking list.
 - `/t/{bookingId}` — a booking's token and queue details.
 
+New confirmation links include the clinic slug so “Back to home” returns to that
+clinic. Older links without a clinic slug do not offer a clinic home link.
+
 For new bookings, the confirmation page saves the patient name and appointment
 date and session times from the booking response in the booking browser. These
 details and the downloadable text token are unavailable on other devices or for
