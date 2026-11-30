@@ -223,11 +223,7 @@ async function proxy(request: NextRequest, { params }: RouteContext) {
     (isClinicBookings
       ? "api/staff/bookings"
       : path.map(encodeURIComponent).join("/"));
-<<<<<<< HEAD
-  const upstreamUrl = `${getBackendUrl().replace(/\/+$/, "")}/${upstreamPath}${request.nextUrl.search}`;
-=======
   const upstreamUrl = `${API_BASE_URL}/${upstreamPath}${request.nextUrl.search}`;
->>>>>>> multi-clinic
   const contentType = request.headers.get("content-type");
   if (contentType && !queueActionPath) headers.set("Content-Type", contentType);
 
