@@ -25,7 +25,7 @@ test("old account metadata remains usable but has no clinic slug", () => {
 
 test("clinic slugs must be valid path segments", () => {
   assert.equal(isClinicSlug("my-clinic-2"), true);
-  assert.equal(isClinicSlug("../demo-dental"), false);
+  assert.equal(isClinicSlug("../example-clinic"), false);
   assert.equal(isClinicSlug(""), false);
   assert.equal(isClinicSlug("a".repeat(101)), false);
 });

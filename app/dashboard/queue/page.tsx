@@ -1,6 +1,12 @@
+import { cookies } from "next/headers";
 import { DashboardQueue } from "@/components/DashboardQueue";
+import { parseAccountMetadata } from "@/lib/account-metadata";
 
-export default function DashboardQueuePage() {
+export default async function DashboardQueuePage() {
+  const account = parseAccountMetadata(
+    (await cookies()).get("account_metadata")?.value,
+  );
+
   return (
     <main className="px-3 py-2 sm:px-8 sm:py-3 lg:px-2">
       <section className="mx-auto w-full max-w-6xl">
@@ -13,7 +19,13 @@ export default function DashboardQueuePage() {
         <p className="mt-1 text-sm text-slate-600">
           Manage patient calls and attendance for the selected session.
         </p>
-        <DashboardQueue />
+        {account?.clinicSlug ? (
+          <DashboardQueue clinicSlug={account.clinicSlug} />
+        ) : (
+          <p role="alert" className="mt-4 text-sm text-rose-800">
+            Your clinic could not be identified. Please sign in again to manage the queue.
+          </p>
+        )}
       </section>
     </main>
   );

@@ -21,7 +21,7 @@ test("booking confirmation links back to the clinic that made the booking", () =
 
 test("invalid or missing clinic slugs do not produce a home link", () => {
   assert.equal(clinicHomeUrl(undefined), null);
-  assert.equal(clinicHomeUrl("../demo-dental"), null);
+  assert.equal(clinicHomeUrl("../example-clinic"), null);
   assert.equal(clinicHomeUrl(["my-clinic", "other-clinic"]), null);
 });
 

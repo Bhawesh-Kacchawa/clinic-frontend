@@ -3,8 +3,9 @@
 ## Run locally
 
 Set `NEXT_PUBLIC_API_BASE_URL` to the backend origin (for example,
-`http://localhost:8080`) and `NEXT_PUBLIC_SITE_URL` to the public frontend
-origin (for example, `http://localhost:3000`), then start the app:
+`http://localhost:8080`), `NEXT_PUBLIC_SITE_URL` to the public frontend
+origin (for example, `http://localhost:3000`), and `NEXT_PUBLIC_CLINIC_SLUG`
+to the clinic slug shown on the homepage, then start the app:
 
 ```sh
 npm install
@@ -22,8 +23,8 @@ The app currently provides:
 - `/dashboard/queue` — manage and monitor the selected session's patient queue.
 - `/dashboard/patients` — view patient bookings by date.
 - `/dashboard/patient-display` — staff-authenticated, read-only queue display for patients.
-- `/c/demo-dental` — today's sessions, booking availability, and booked capacity.
-- `/c/demo-dental/bookings` — today's clinic booking list.
+- `/c/{slug}` — today's sessions, booking availability, and booked capacity.
+- `/c/{slug}/bookings` — today's clinic booking list.
 - `/t/{bookingId}` — a booking's token and queue details.
 
 New confirmation links include the clinic slug so “Back to home” returns to that
@@ -75,13 +76,15 @@ JWT. It defaults to today's date in the clinic's Asia/Kolkata time zone.
 The patient history and live queue display the `address` returned in each
 staff booking; missing addresses are shown as a dash.
 
-The queue page reads clinic bookings and refreshes every 10 seconds. Queue
-actions use `POST /api/clinics/demo-dental/sessions/{MORNING|EVENING}/call-next`
+The queue page reads the signed-in clinic's bookings and refreshes every 10
+seconds. Queue actions use
+`POST /api/clinics/{clinicSlug}/sessions/{MORNING|EVENING}/call-next`
 and `/undo`, and update individual bookings with
-`PATCH /api/clinics/demo-dental/bookings/{bookingId}/status` using a `status`
-of `SERVING`, `SKIPPED`, `WAITING`, or `NO_SHOW`. Walk-ins use the existing
-`POST /api/public/bookings` request shape. The queue-management endpoints should
-require the JWT; the proxy forwards it from the HTTP-only cookie.
+`PATCH /api/clinics/{clinicSlug}/bookings/{bookingId}/status` using a `status`
+of `SERVING`, `SKIPPED`, `WAITING`, or `NO_SHOW`. Walk-ins use
+`POST /api/public/clinics/{clinicSlug}/appointments` with the signed-in clinic's
+slug. The queue-management endpoints should require the JWT; the proxy forwards
+it from the HTTP-only cookie.
 
 Open the patient display on a staff-signed-in shared screen from the dashboard navigation.
 Choose "Open waiting room screen" to show the queue without staff navigation.

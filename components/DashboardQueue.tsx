@@ -6,7 +6,6 @@ import { truncatePatientAddress } from "@/lib/patient-bookings";
 import type { CreateBookingResponse, DailyBooking } from "@/types/bookings";
 import type { SessionName } from "@/types/sessions";
 
-const clinicSlug = "demo-dental";
 const sessionNames: SessionName[] = ["Morning", "Evening"];
 
 const statusStyles: Record<string, string> = {
@@ -171,7 +170,7 @@ function SessionSelector({
   );
 }
 
-export function DashboardQueue() {
+export function DashboardQueue({ clinicSlug }: { clinicSlug: string }) {
   const [selectedSession, setSelectedSession] = useState<SessionName>("Morning");
   const [bookings, setBookings] = useState<DailyBooking[]>([]);
   const [loading, setLoading] = useState(true);
@@ -212,7 +211,7 @@ export function DashboardQueue() {
       if (showLoading) setLoading(false);
       refreshInProgress.current = false;
     }
-  }, []);
+  }, [clinicSlug]);
 
   useEffect(() => {
     void refresh(true);
@@ -296,7 +295,7 @@ export function DashboardQueue() {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     await runAction("walk-in", async () => {
-      await apiFetch<CreateBookingResponse>("/api/public/bookings", {
+      await apiFetch<CreateBookingResponse>(`/api/public/clinics/${encodeURIComponent(clinicSlug)}/appointments`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
