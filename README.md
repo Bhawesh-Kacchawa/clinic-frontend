@@ -47,8 +47,12 @@ response. All server-side API requests and the API proxy use
 `NEXT_PUBLIC_API_BASE_URL` as their backend origin. Browser requests continue
 to use the same-origin proxy so the HTTP-only auth cookie is forwarded safely.
 The login route also stores `role`, `clinicId`, `clinicName`, `clinicSlug`, `planExpired`,
-and `daysLeft` in an HTTP-only `account_metadata` cookie; the existing
-`access_token` cookie storage is unchanged.
+and `daysLeft` in an HTTP-only `account_metadata` cookie, together with the
+login response's `doctorName` when supplied and the submitted sign-in email.
+The sidebar profile shows these details; older sessions must sign in again to
+populate them. If the backend does not return `doctorName`, it is shown as unavailable.
+Log out clears both cookies and returns to the login page; it does not revoke
+the JWT on the backend.
 
 The API proxy also exposes `GET /api/public/clinics/{slug}` and
 `POST /api/public/clinics/{slug}/appointments` without authentication.

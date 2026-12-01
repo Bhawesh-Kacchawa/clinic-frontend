@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { DashboardNav } from "@/components/DashboardNav";
+import { PlanNotice } from "@/components/PlanNotice";
 import {
   parseAccountMetadata,
   type AccountMetadata,
@@ -9,6 +10,7 @@ type PlanNotice = {
   message: string;
   style: string;
   role: "alert" | "status";
+  dismissible: boolean;
 };
 
 function getPlanNotice(account: AccountMetadata | null): PlanNotice | null {
@@ -24,6 +26,7 @@ function getPlanNotice(account: AccountMetadata | null): PlanNotice | null {
       message: "Your plan has expired. Patient booking is paused. Contact support.",
       style: "border-red-200 bg-red-50 text-red-800",
       role: "alert",
+      dismissible: false,
     };
   }
 
@@ -32,6 +35,7 @@ function getPlanNotice(account: AccountMetadata | null): PlanNotice | null {
       message: `Your plan expires in ${account.daysLeft} days.`,
       style: "border-amber-200 bg-amber-50 text-amber-900",
       role: "status",
+      dismissible: true,
     };
   }
 
@@ -50,16 +54,13 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex min-h-screen flex-col bg-slate-50 sm:flex-row">
-      <DashboardNav role={account?.role ?? null} />
+      <DashboardNav
+        role={account?.role ?? null}
+        name={account?.name ?? null}
+        email={account?.email ?? null}
+      />
       <div className="min-w-0 flex-1">
-        {planNotice && (
-          <div
-            role={planNotice.role}
-            className={`border-b px-4 py-2 text-sm font-medium ${planNotice.style}`}
-          >
-            {planNotice.message}
-          </div>
-        )}
+        {planNotice && <PlanNotice {...planNotice} />}
         {children}
       </div>
     </div>

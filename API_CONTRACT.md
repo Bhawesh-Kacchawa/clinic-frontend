@@ -15,6 +15,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 | `tokenType` | string |
 | `expiresIn` | integer (seconds) |
 | `role` | `"DOCTOR"`, `"RECEPTIONIST"`, or `"SUPER_ADMIN"` |
+| `doctorName` | string for doctor logins |
 | `clinicId` | UUID or `null` |
 | `clinicName` | string or `null` |
 | `clinicSlug` | string or `null` |
@@ -28,6 +29,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
   "tokenType": "Bearer",
   "expiresIn": 3600,
   "role": "DOCTOR",
+  "doctorName": "Dr. Asha Patel",
   "clinicId": "123e4567-e89b-12d3-a456-426614174000",
   "clinicName": "Example Dental",
   "clinicSlug": "example-dental",

@@ -21,6 +21,18 @@ test("old account metadata remains usable but has no clinic slug", () => {
   const result = parseAccountMetadata(JSON.stringify(account));
   assert.equal(result.role, "DOCTOR");
   assert.equal(result.clinicSlug, null);
+  assert.equal(result.name, null);
+  assert.equal(result.email, null);
+});
+
+test("account metadata preserves profile details", () => {
+  const result = parseAccountMetadata(JSON.stringify({
+    ...account,
+    name: "Dr. Example",
+    email: "doctor@example.test",
+  }));
+  assert.equal(result.name, "Dr. Example");
+  assert.equal(result.email, "doctor@example.test");
 });
 
 test("clinic slugs must be valid path segments", () => {

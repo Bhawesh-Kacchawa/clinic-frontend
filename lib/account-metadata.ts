@@ -5,6 +5,8 @@ export type AccountMetadata = {
   clinicSlug: string | null;
   planExpired: boolean | null;
   daysLeft: number | null;
+  name: string | null;
+  email: string | null;
 };
 
 export function isClinicSlug(value: unknown): value is string {
@@ -38,7 +40,9 @@ export function parseAccountMetadata(
       record.clinicSlug !== null &&
       !isClinicSlug(record.clinicSlug)) ||
     (typeof record.planExpired !== "boolean" && record.planExpired !== null) ||
-    (typeof record.daysLeft !== "number" && record.daysLeft !== null)
+    (typeof record.daysLeft !== "number" && record.daysLeft !== null) ||
+    (record.name !== undefined && record.name !== null && typeof record.name !== "string") ||
+    (record.email !== undefined && record.email !== null && typeof record.email !== "string")
   ) {
     console.error("Clinic account metadata cookie has an invalid shape.");
     return null;
@@ -51,5 +55,7 @@ export function parseAccountMetadata(
     clinicSlug: record.clinicSlug ?? null,
     planExpired: record.planExpired,
     daysLeft: record.daysLeft,
+    name: record.name ?? null,
+    email: record.email ?? null,
   };
 }

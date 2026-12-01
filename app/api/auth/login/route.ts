@@ -17,6 +17,8 @@ type LoginAccountDetails = {
   clinicSlug: string | null;
   planExpired: boolean | null;
   daysLeft: number | null;
+  name: string | null;
+  email: string;
 };
 
 function getMessage(payload: unknown, fallback: string): string {
@@ -140,6 +142,10 @@ export async function POST(request: Request) {
       : null,
     planExpired: loginResponse.planExpired,
     daysLeft: loginResponse.daysLeft,
+    name: typeof loginResponse.doctorName === "string" && loginResponse.doctorName.trim()
+      ? loginResponse.doctorName.trim()
+      : null,
+    email: payload.email.trim(),
   };
   const response = NextResponse.json({
     authenticated: true,

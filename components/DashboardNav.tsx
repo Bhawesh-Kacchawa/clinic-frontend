@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const navigation = [
   {
@@ -33,9 +33,19 @@ const navigation = [
 //   icon: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.77.34l-.06.06h-3.4l-.05-.08a1.7 1.7 0 0 0-1.48-.86 1.7 1.7 0 0 0-.88.25l-.07.04-2.94-1.7.02-.08a1.7 1.7 0 0 0-.34-1.77l-.06-.06v-3.4l.08-.05a1.7 1.7 0 0 0 .61-2.36l-.04-.07 1.7-2.94.08.02a1.7 1.7 0 0 0 1.77-.34l.06-.06h3.4l.05.08a1.7 1.7 0 0 0 2.36.61l.07-.04 2.94 1.7-.02.08a1.7 1.7 0 0 0 .34 1.77l.06.06v3.4l-.08.05a1.7 1.7 0 0 0-.97 1.48Z",
 // };
 
-export function DashboardNav({ role }: { role: string | null }) {
+export function DashboardNav({
+  role,
+  name,
+  email,
+}: {
+  role: string | null;
+  name: string | null;
+  email: string | null;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const navigationItems =
     role === "DOCTOR"
       ? [navigation[0], /*settingsNavigation,*/ ...navigation.slice(1)]
@@ -51,6 +61,27 @@ export function DashboardNav({ role }: { role: string | null }) {
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [open]);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !profileRef.current?.contains(event.target)) {
+        setProfileOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setProfileOpen(false);
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [profileOpen]);
 
   if (pathname === "/dashboard/patient-display/screen") return null;
 
@@ -94,6 +125,36 @@ export function DashboardNav({ role }: { role: string | null }) {
           );
         })}
       </nav>
+      <div ref={profileRef} className="relative mt-auto border-t border-slate-200 p-3">
+        {profileOpen && (
+          <div id="dashboard-profile" className="mb-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+            <p className="break-words text-sm font-semibold text-slate-900">
+              {name || "Name unavailable"}
+            </p>
+            <p className="mt-1 break-all text-xs text-slate-500">
+              {email || "Sign in again to see your email"}
+            </p>
+            <form action="/api/auth/logout" method="post" className="mt-3 border-t border-slate-100 pt-2">
+              <button type="submit" className="w-full rounded-lg px-2 py-2 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 focus:outline-none focus:ring-2 focus:ring-rose-500">
+                Log out
+              </button>
+            </form>
+          </div>
+        )}
+        <button
+          type="button"
+          aria-expanded={profileOpen}
+          aria-controls="dashboard-profile"
+          onClick={() => setProfileOpen((previous) => !previous)}
+          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21a8 8 0 0 1 16 0" />
+          </svg>
+          Profile
+        </button>
+      </div>
     </aside>
     </>
   );
