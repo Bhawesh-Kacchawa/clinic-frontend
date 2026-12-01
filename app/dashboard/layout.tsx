@@ -21,18 +21,9 @@ function getPlanNotice(account: AccountMetadata | null): PlanNotice | null {
     return null;
   }
 
-  if (account.planExpired === true) {
-    return {
-      message: "Your plan has expired. Patient booking is paused. Contact support.",
-      style: "border-red-200 bg-red-50 text-red-800",
-      role: "alert",
-      dismissible: false,
-    };
-  }
-
   if (account.daysLeft !== null && account.daysLeft <= 7) {
     return {
-      message: `Your plan expires in ${account.daysLeft} days.`,
+      message: `Your plan is expiring  ${account.daysLeft == 0 ? "Today" : account.daysLeft + " in days"}.`,
       style: "border-amber-200 bg-amber-50 text-amber-900",
       role: "status",
       dismissible: true,
@@ -50,6 +41,40 @@ export default async function DashboardLayout({
   const account = parseAccountMetadata(
     (await cookies()).get("account_metadata")?.value,
   );
+  if (
+    (account?.role === "DOCTOR" || account?.role === "RECEPTIONIST") &&
+    account.planExpired === true
+  ) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-slate-950/60 p-4">
+        <section
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="expired-plan-title"
+          aria-describedby="expired-plan-description"
+          className="w-full max-w-md rounded-2xl bg-white p-6 text-slate-900 shadow-xl sm:p-8"
+        >
+          <p className="text-sm font-semibold text-rose-700">Plan expired</p>
+          <h1 id="expired-plan-title" className="mt-2 text-2xl font-semibold">
+            Renew your plan
+          </h1>
+          <p className="mt-4 text-sm text-slate-600">
+            Current plan: <span className="font-semibold">Unavailable</span>
+          </p>
+          <p id="expired-plan-description" className="mt-3 text-sm leading-6 text-slate-600">
+            Your dashboard is unavailable because your plan has expired. Contact
+            support to renew it, then sign in again.
+          </p>
+          <form action="/api/auth/logout" method="post" className="mt-6">
+            <button type="submit" className="w-full rounded-xl bg-cyan-700 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2">
+              Sign out
+            </button>
+          </form>
+        </section>
+      </main>
+    );
+  }
+
   const planNotice = getPlanNotice(account);
 
   return (

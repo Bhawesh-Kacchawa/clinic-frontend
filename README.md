@@ -54,6 +54,13 @@ populate them. If the backend does not return `doctorName`, it is shown as unava
 Log out clears both cookies and returns to the login page; it does not revoke
 the JWT on the backend.
 
+When login reports an expired plan, the dashboard displays a blocking renewal
+notice instead of its contents. Staff must contact support and sign in again
+after renewal to refresh the plan status. The plan name is unavailable because
+the login contract does not include it. This is a frontend restriction based on
+the status at login, not API authorization; the backend must enforce plan
+restrictions, including expiry during an existing session.
+
 The API proxy also exposes `GET /api/public/clinics/{slug}` and
 `POST /api/public/clinics/{slug}/appointments` without authentication.
 Existing clinic-session booking pages continue to use their current
