@@ -4,14 +4,14 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 
-const clinicSlug = "demo-dental";
-
 export function PatientBookingCallAction({
   bookingId,
   token,
+  slug,
 }: {
   bookingId?: string;
   token: string | number;
+  slug: string;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function PatientBookingCallAction({
     setMessage(null);
     try {
       await apiFetch(
-        `/api/clinics/${encodeURIComponent(clinicSlug)}/bookings/${encodeURIComponent(bookingId)}/status`,
+        `/api/clinics/${encodeURIComponent(slug)}/bookings/${encodeURIComponent(bookingId)}/status`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },

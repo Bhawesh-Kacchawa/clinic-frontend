@@ -15,8 +15,10 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 | `tokenType` | string |
 | `expiresIn` | integer (seconds) |
 | `role` | `"DOCTOR"`, `"RECEPTIONIST"`, or `"SUPER_ADMIN"` |
+| `doctorName` | string for doctor logins |
 | `clinicId` | UUID or `null` |
 | `clinicName` | string or `null` |
+| `clinicSlug` | string or `null` |
 | `planExpired` | boolean or `null` |
 | `daysLeft` | integer or `null` |
 
@@ -27,8 +29,10 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
   "tokenType": "Bearer",
   "expiresIn": 3600,
   "role": "DOCTOR",
+  "doctorName": "Dr. Asha Patel",
   "clinicId": "123e4567-e89b-12d3-a456-426614174000",
   "clinicName": "Example Dental",
+  "clinicSlug": "example-dental",
   "planExpired": false,
   "daysLeft": 18
 }
@@ -37,6 +41,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 For super-admin, clinic fields are `null`; `daysLeft` is also `null` when no
 plan expiry date is set. A suspended or expired clinic, or a plan expiry date
 before today in Asia/Kolkata, sets `planExpired` to `true`.
+Clinic staff must receive their clinic's slug in `clinicSlug`.
 
 ## `GET /api/public/clinics/{slug}`
 
@@ -203,6 +208,13 @@ Success response: **201**. Request:
 | `doctorName` | string |
 | `doctorEmail` | email string |
 | `tempPassword` | string |
+| `bookingOpenTime` | local-time string |
+| `sessions` | array of initial session objects |
+
+Each initial session has `type: "MORNING" | "EVENING"`, `startTime` and
+`endTime` as local-time strings, and `maxAppointments` as a positive integer.
+Clinic creation initializes the clinic with the supplied booking-open time and
+session schedule.
 
 ```json
 {
@@ -214,7 +226,22 @@ Success response: **201**. Request:
   "planExpiryDate": "2027-11-29",
   "doctorName": "Dr. Asha Patel",
   "doctorEmail": "asha@example.test",
-  "tempPassword": "temporary-password"
+  "tempPassword": "temporary-password",
+  "bookingOpenTime": "08:00",
+  "sessions": [
+    {
+      "type": "MORNING",
+      "startTime": "09:00",
+      "endTime": "13:00",
+      "maxAppointments": 20
+    },
+    {
+      "type": "EVENING",
+      "startTime": "17:00",
+      "endTime": "21:00",
+      "maxAppointments": 20
+    }
+  ]
 }
 ```
 

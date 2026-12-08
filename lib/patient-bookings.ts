@@ -36,6 +36,18 @@ export function tokenStorageKey(bookingId: string): string {
   return `booking-token:${bookingId}`;
 }
 
+export function bookingConfirmationUrl(bookingId: string, slug: string): string {
+  const query = new URLSearchParams({ clinic: slug });
+  return `/t/${encodeURIComponent(bookingId)}?${query}`;
+}
+
+export function clinicHomeUrl(slug: string | string[] | undefined): string | null {
+  if (typeof slug !== "string" || !/^[a-z0-9-]{1,100}$/.test(slug)) {
+    return null;
+  }
+  return `/c/${encodeURIComponent(slug)}`;
+}
+
 export function isTokenAppointment(value: unknown): value is TokenAppointment {
   if (typeof value !== "object" || value === null) return false;
   const appointment = value as Record<string, unknown>;

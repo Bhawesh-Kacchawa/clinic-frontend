@@ -6,6 +6,13 @@ import { apiFetch } from "@/lib/api";
 
 type ClinicStatus = "ACTIVE" | "SUSPENDED" | "EXPIRED";
 type StatusFilter = "ALL" | ClinicStatus;
+type SessionType = "MORNING" | "EVENING";
+
+type SessionSchedule = {
+  startTime: string;
+  endTime: string;
+  maxAppointments: string;
+};
 
 type Doctor = {
   id: string;
@@ -39,6 +46,8 @@ type CreateClinicValues = {
   doctorName: string;
   doctorEmail: string;
   tempPassword: string;
+  bookingOpenTime: string;
+  sessions: Record<SessionType, SessionSchedule>;
 };
 
 type PlanValues = {
@@ -67,6 +76,25 @@ const emptyCreateForm: CreateClinicValues = {
   doctorName: "",
   doctorEmail: "",
   tempPassword: "",
+  bookingOpenTime: "08:00",
+  sessions: {
+    MORNING: {
+      startTime: "09:00",
+      endTime: "13:00",
+      maxAppointments: "20",
+    },
+    EVENING: {
+      startTime: "17:00",
+      endTime: "21:00",
+      maxAppointments: "20",
+    },
+  },
+};
+
+const sessionTypes: SessionType[] = ["MORNING", "EVENING"];
+const sessionLabels: Record<SessionType, string> = {
+  MORNING: "Morning",
+  EVENING: "Evening",
 };
 
 const emptyDoctorForm: DoctorEditValues = {
@@ -262,18 +290,43 @@ export function SuperAdminClinics() {
       });
       return;
     }
+    const invalidSession = sessionTypes.find((type) => {
+      const session = createValues.sessions[type];
+      const maxAppointments = Number(session.maxAppointments);
+      return (
+        !session.startTime ||
+        !session.endTime ||
+        session.startTime >= session.endTime ||
+        !Number.isInteger(maxAppointments) ||
+        maxAppointments < 1
+      );
+    });
+    if (!createValues.bookingOpenTime || invalidSession) {
+      setToast({
+        type: "error",
+        message: invalidSession
+          ? `Enter valid hours and a positive patient limit for the ${sessionLabels[invalidSession].toLowerCase()} session.`
+          : "Choose when appointments open.",
+      });
+      return;
+    }
 
     setBusy(true);
     setToast(null);
     try {
+      const { sessions, ...clinicValues } = createValues;
       await apiFetch<AdminClinic>("/api/admin/clinics", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...createValues,
-          address: createValues.address.trim() || null,
-          phone: createValues.phone.trim() || null,
+          ...clinicValues,
           planExpiryDate: createValues.planExpiryDate || null,
+          sessions: sessionTypes.map((type) => ({
+            type,
+            startTime: sessions[type].startTime,
+            endTime: sessions[type].endTime,
+            maxAppointments: Number(sessions[type].maxAppointments),
+          })),
         }),
       });
       setCreateOpen(false);
@@ -791,7 +844,7 @@ export function SuperAdminClinics() {
       <dialog
         ref={createDialogRef}
         aria-labelledby="create-clinic-title"
-        className="m-auto w-[calc(100%-2rem)] max-w-2xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
+        className="m-auto w-[calc(100%-2rem)] max-w-3xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
         onCancel={(event) => {
           event.preventDefault();
           if (!busy) setCreateOpen(false);
@@ -969,6 +1022,115 @@ export function SuperAdminClinics() {
               />
             </label>
           </div>
+
+          <section aria-labelledby="clinic-sessions-title" className="space-y-4">
+            <div>
+              <h3
+                id="clinic-sessions-title"
+                className="text-lg font-semibold text-slate-900"
+              >
+                Appointment schedule
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Set when bookings open and configure each clinic session.
+              </p>
+            </div>
+            <label className="block text-sm font-medium text-slate-700">
+              Appointments open at
+              <input
+                type="time"
+                required
+                value={createValues.bookingOpenTime}
+                onChange={(event) =>
+                  setCreateValues((current) => ({
+                    ...current,
+                    bookingOpenTime: event.target.value,
+                  }))
+                }
+                className={inputClassName}
+              />
+            </label>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {sessionTypes.map((type) => {
+                const session = createValues.sessions[type];
+                return (
+                  <fieldset
+                    key={type}
+                    className="grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-2"
+                  >
+                    <legend className="px-1 text-sm font-semibold text-slate-800">
+                      {sessionLabels[type]} session
+                    </legend>
+                    <label className="text-sm font-medium text-slate-700">
+                      Starts
+                      <input
+                        type="time"
+                        required
+                        value={session.startTime}
+                        onChange={(event) =>
+                          setCreateValues((current) => ({
+                            ...current,
+                            sessions: {
+                              ...current.sessions,
+                              [type]: {
+                                ...current.sessions[type],
+                                startTime: event.target.value,
+                              },
+                            },
+                          }))
+                        }
+                        className={inputClassName}
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700">
+                      Ends
+                      <input
+                        type="time"
+                        required
+                        value={session.endTime}
+                        onChange={(event) =>
+                          setCreateValues((current) => ({
+                            ...current,
+                            sessions: {
+                              ...current.sessions,
+                              [type]: {
+                                ...current.sessions[type],
+                                endTime: event.target.value,
+                              },
+                            },
+                          }))
+                        }
+                        className={inputClassName}
+                      />
+                    </label>
+                    <label className="text-sm font-medium text-slate-700 sm:col-span-2">
+                      Maximum patients
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        required
+                        value={session.maxAppointments}
+                        onChange={(event) =>
+                          setCreateValues((current) => ({
+                            ...current,
+                            sessions: {
+                              ...current.sessions,
+                              [type]: {
+                                ...current.sessions[type],
+                                maxAppointments: event.target.value,
+                              },
+                            },
+                          }))
+                        }
+                        className={inputClassName}
+                      />
+                    </label>
+                  </fieldset>
+                );
+              })}
+            </div>
+          </section>
 
           <button
             type="submit"

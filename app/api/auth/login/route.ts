@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { API_BASE_URL } from "@/lib/api";
+import { isClinicSlug } from "@/lib/account-metadata";
 
 const AUTH_COOKIE = "access_token";
 const ACCOUNT_COOKIE = "account_metadata";
@@ -13,8 +14,11 @@ type LoginAccountDetails = {
   role: string;
   clinicId: string | null;
   clinicName: string | null;
+  clinicSlug: string | null;
   planExpired: boolean | null;
   daysLeft: number | null;
+  name: string | null;
+  email: string;
 };
 
 function getMessage(payload: unknown, fallback: string): string {
@@ -115,6 +119,9 @@ export async function POST(request: Request) {
       loginResponse.clinicId !== null) ||
     (typeof loginResponse.clinicName !== "string" &&
       loginResponse.clinicName !== null) ||
+    (loginResponse.role === "SUPER_ADMIN"
+      ? loginResponse.clinicSlug != null && !isClinicSlug(loginResponse.clinicSlug)
+      : !isClinicSlug(loginResponse.clinicSlug)) ||
     (typeof loginResponse.planExpired !== "boolean" &&
       loginResponse.planExpired !== null) ||
     (typeof loginResponse.daysLeft !== "number" &&
@@ -130,8 +137,15 @@ export async function POST(request: Request) {
     role: loginResponse.role,
     clinicId: loginResponse.clinicId,
     clinicName: loginResponse.clinicName,
+    clinicSlug: isClinicSlug(loginResponse.clinicSlug)
+      ? loginResponse.clinicSlug
+      : null,
     planExpired: loginResponse.planExpired,
     daysLeft: loginResponse.daysLeft,
+    name: typeof loginResponse.doctorName === "string" && loginResponse.doctorName.trim()
+      ? loginResponse.doctorName.trim()
+      : null,
+    email: payload.email.trim(),
   };
   const response = NextResponse.json({
     authenticated: true,

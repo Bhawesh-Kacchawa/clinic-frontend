@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
+  bookingConfirmationUrl,
   formatClinicDate,
   isTokenAppointment,
   tokenStorageKey,
@@ -32,6 +33,7 @@ const bookingSchema = z.object({
 type BookingFormValues = z.infer<typeof bookingSchema>;
 
 export function BookingFormModal({
+  slug,
   sessionId,
   sessionName,
   appointmentDate,
@@ -39,6 +41,7 @@ export function BookingFormModal({
   open,
   onClose,
 }: {
+  slug: string;
   sessionId: string;
   sessionName: SessionName;
   appointmentDate: string;
@@ -115,7 +118,7 @@ export function BookingFormModal({
         console.error("The booking response did not include valid appointment details.");
       }
 
-      router.push(`/t/${encodeURIComponent(result.bookingId)}`);
+      router.push(bookingConfirmationUrl(result.bookingId, slug));
     } catch (error) {
       setSubmitError(getBookingErrorMessage(error));
     }

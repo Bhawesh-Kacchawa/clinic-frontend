@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { AppointmentToken } from "@/components/AppointmentToken";
 import { apiFetch } from "@/lib/api";
+import { clinicHomeUrl } from "@/lib/patient-bookings";
 import type { BookingDetails } from "@/types/bookings";
 
 export default async function BookingConfirmationPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ bookingId: string }>;
+  searchParams: Promise<{ clinic?: string | string[] }>;
 }) {
   const { bookingId } = await params;
+  const clinicUrl = clinicHomeUrl((await searchParams).clinic);
   let booking: BookingDetails | null = null;
   let loadError: string | null = null;
 
@@ -120,12 +124,18 @@ export default async function BookingConfirmationPage({
             </p>
           </>
         )}
-        <Link
-          href="/"
-          className="mt-8 inline-flex rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2"
-        >
-          Back to home
-        </Link>
+        {clinicUrl ? (
+          <Link
+            href={clinicUrl}
+            className="mt-8 inline-flex rounded-xl border border-slate-300 px-5 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2"
+          >
+            Back to home
+          </Link>
+        ) : (
+          <p role="status" className="mt-8 text-sm text-slate-500">
+            Clinic link unavailable. Please use the original clinic link to return.
+          </p>
+        )}
       </section>
     </main>
   );

@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import type { ClinicSessionsResponse } from "@/types/bookings";
 import type { SessionName } from "@/types/sessions";
 
-const clinicSlug = "demo-dental";
 const sessionOrder: SessionName[] = ["Morning", "Evening"];
 
 type SessionForm = {
@@ -61,13 +60,14 @@ function toPayload(form: SessionForm) {
   return payload;
 }
 
-export function DashboardSessions() {
+export function DashboardSessions({ clinicSlug }: { clinicSlug: string }) {
   const [sessions, setSessions] = useState<ManagedSession[]>([]);
   const [forms, setForms] = useState<Record<SessionName, SessionForm>>({
     Morning: emptyForm,
     Evening: emptyForm,
   });
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState<SessionName | null>(null);
   const [changingStatus, setChangingStatus] = useState<SessionName | null>(
     null,
@@ -75,8 +75,9 @@ export function DashboardSessions() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  async function loadSessions() {
+  const loadSessions = useCallback(async () => {
     setLoading(true);
+    setLoaded(false);
     setError(null);
     try {
       const response = await apiFetch<ClinicSessionsResponse>(
@@ -106,6 +107,7 @@ export function DashboardSessions() {
           managedSessions.find((session) => session.type === "Evening") ??
           emptyForm,
       });
+      setLoaded(true);
     } catch (loadError) {
       setError(
         loadError instanceof Error
@@ -115,11 +117,11 @@ export function DashboardSessions() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [clinicSlug]);
 
   useEffect(() => {
     void loadSessions();
-  }, []);
+  }, [loadSessions]);
 
   function getForm(sessionName: SessionName): SessionForm {
     return forms[sessionName];
@@ -232,6 +234,14 @@ export function DashboardSessions() {
         <p role="status" className="text-slate-600">
           Loading sessions…
         </p>
+      ) : !loaded ? (
+        <button
+          type="button"
+          onClick={() => void loadSessions()}
+          className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+        >
+          Retry
+        </button>
       ) : (
         <div className="grid gap-5 md:grid-cols-2">
           {sessionOrder.map((name) => {
