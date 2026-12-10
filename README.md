@@ -71,8 +71,10 @@ the JWT on the backend.
 
 When login reports an expired plan, the dashboard displays a blocking renewal
 notice instead of its contents. Staff must contact support and sign in again
-after renewal to refresh the plan status. The plan name is unavailable because
-the login contract does not include it. This is a frontend restriction based on
+after renewal to refresh the plan status. The plan name is shown when the login
+response includes an optional `plan` string; otherwise it is shown as
+unavailable. The "Contact now" button links to `NEXT_PUBLIC_SUPPORT_CONTACT_URL`
+(a `tel:`, `mailto:` or `https:` URL). This is a frontend restriction based on
 the status at login, not API authorization; the backend must enforce plan
 restrictions, including expiry during an existing session.
 

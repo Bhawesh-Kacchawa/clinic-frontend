@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { QRCodeCanvas } from "qrcode.react";
+import { BookingLinkDialog } from "@/components/BookingLinkDialog";
 import { apiFetch } from "@/lib/api";
 
 type ClinicStatus = "ACTIVE" | "SUSPENDED" | "EXPIRED";
@@ -141,15 +141,11 @@ export function SuperAdminClinics() {
     messagingEnabled: false,
   });
   const [bookingClinic, setBookingClinic] = useState<AdminClinic | null>(null);
-  const [siteOrigin, setSiteOrigin] = useState(
-    () => process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") ?? "",
-  );
   const [editingDoctor, setEditingDoctor] = useState<Doctor | null>(null);
   const [editingClinicId, setEditingClinicId] = useState<string | null>(null);
   const [doctorValues, setDoctorValues] = useState(emptyDoctorForm);
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const planDialogRef = useRef<HTMLDialogElement>(null);
-  const bookingDialogRef = useRef<HTMLDialogElement>(null);
   const editDialogRef = useRef<HTMLDialogElement>(null);
 
   const planOptions = useMemo(
@@ -178,10 +174,6 @@ export function SuperAdminClinics() {
       ),
     [clinics, planFilter, statusFilter],
   );
-  const bookingLink = bookingClinic && siteOrigin
-    ? `${siteOrigin}/c/${encodeURIComponent(bookingClinic.slug)}`
-    : "";
-
   const refreshClinics = useCallback(async (): Promise<boolean> => {
     setLoading(true);
     setLoadError(null);
@@ -222,22 +214,11 @@ export function SuperAdminClinics() {
   }, [planClinic]);
 
   useEffect(() => {
-    const dialog = bookingDialogRef.current;
-    if (!dialog) return;
-    if (bookingClinic && !dialog.open) dialog.showModal();
-    else if (!bookingClinic && dialog.open) dialog.close();
-  }, [bookingClinic]);
-
-  useEffect(() => {
     const dialog = editDialogRef.current;
     if (!dialog) return;
     if (editingDoctor && editingClinicId && !dialog.open) dialog.showModal();
     else if ((!editingDoctor || !editingClinicId) && dialog.open) dialog.close();
   }, [editingDoctor, editingClinicId]);
-
-  useEffect(() => {
-    if (!siteOrigin) setSiteOrigin(window.location.origin);
-  }, [siteOrigin]);
 
   useEffect(() => {
     if (!toast) return;
@@ -397,16 +378,6 @@ export function SuperAdminClinics() {
     }
   }
 
-  async function copyBookingLink() {
-    if (!bookingLink) return;
-    try {
-      await navigator.clipboard.writeText(bookingLink);
-      setToast({ type: "success", message: "Booking link copied." });
-    } catch {
-      setToast({ type: "error", message: "Unable to copy the booking link." });
-    }
-  }
-
   async function updateDoctor(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!editingDoctor || !editingClinicId) return;
@@ -459,23 +430,6 @@ export function SuperAdminClinics() {
       });
     } finally {
       setBusy(false);
-    }
-  }
-
-  function downloadBookingQr() {
-    const canvas = bookingDialogRef.current?.querySelector("canvas");
-    if (!canvas || !bookingClinic) {
-      setToast({ type: "error", message: "The QR code is not ready to download." });
-      return;
-    }
-
-    try {
-      const link = document.createElement("a");
-      link.href = canvas.toDataURL("image/png");
-      link.download = `${bookingClinic.slug}-booking-qr.png`;
-      link.click();
-    } catch {
-      setToast({ type: "error", message: "Unable to download the QR code." });
     }
   }
 
@@ -763,83 +717,11 @@ export function SuperAdminClinics() {
         )}
       </div>
 
-      <dialog
-        ref={bookingDialogRef}
-        aria-labelledby="booking-link-title"
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-950/50"
-        onCancel={(event) => {
-          event.preventDefault();
-          setBookingClinic(null);
-        }}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setBookingClinic(null);
-        }}
-      >
-        {bookingClinic && (
-          <div className="space-y-5 p-6 sm:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h2 id="booking-link-title" className="text-2xl font-semibold">
-                  Booking link
-                </h2>
-                <p className="mt-1 text-sm text-slate-600">{bookingClinic.name}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close booking link dialog"
-                onClick={() => setBookingClinic(null)}
-                className="rounded-lg px-3 py-1 text-xl leading-6 text-slate-500 hover:bg-slate-100"
-              >
-                &times;
-              </button>
-            </div>
-
-            <a
-              href={bookingLink}
-              target="_blank"
-              rel="noreferrer"
-              className="block break-all rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-cyan-800 underline underline-offset-2"
-            >
-              {bookingLink || "Preparing booking link…"}
-            </a>
-
-            <div className="flex justify-center rounded-xl border border-slate-200 bg-white p-4">
-              {bookingLink ? (
-                <QRCodeCanvas
-                  value={bookingLink}
-                  size={240}
-                  level="H"
-                  includeMargin
-                  title={`Booking QR code for ${bookingClinic.name}`}
-                />
-              ) : (
-                <p role="status" className="text-sm text-slate-500">
-                  Preparing QR code…
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                onClick={() => void copyBookingLink()}
-                disabled={!bookingLink}
-                className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Copy link
-              </button>
-              <button
-                type="button"
-                onClick={downloadBookingQr}
-                disabled={!bookingLink}
-                className="rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Download QR as PNG
-              </button>
-            </div>
-          </div>
-        )}
-      </dialog>
+      <BookingLinkDialog
+        clinic={bookingClinic}
+        onClose={() => setBookingClinic(null)}
+        onNotify={setToast}
+      />
 
       <dialog
         ref={createDialogRef}

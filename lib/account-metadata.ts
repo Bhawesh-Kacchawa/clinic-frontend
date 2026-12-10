@@ -5,6 +5,7 @@ export type AccountMetadata = {
   clinicSlug: string | null;
   planExpired: boolean | null;
   daysLeft: number | null;
+  plan: string | null;
   name: string | null;
   email: string | null;
 };
@@ -41,6 +42,7 @@ export function parseAccountMetadata(
       !isClinicSlug(record.clinicSlug)) ||
     (typeof record.planExpired !== "boolean" && record.planExpired !== null) ||
     (typeof record.daysLeft !== "number" && record.daysLeft !== null) ||
+    (record.plan !== undefined && record.plan !== null && typeof record.plan !== "string") ||
     (record.name !== undefined && record.name !== null && typeof record.name !== "string") ||
     (record.email !== undefined && record.email !== null && typeof record.email !== "string")
   ) {
@@ -55,6 +57,7 @@ export function parseAccountMetadata(
     clinicSlug: record.clinicSlug ?? null,
     planExpired: record.planExpired,
     daysLeft: record.daysLeft,
+    plan: record.plan ?? null,
     name: record.name ?? null,
     email: record.email ?? null,
   };

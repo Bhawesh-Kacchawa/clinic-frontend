@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BookingLinkDialog } from "@/components/BookingLinkDialog";
 
 const navigation = [
   {
@@ -37,14 +38,19 @@ export function DashboardNav({
   role,
   name,
   email,
+  clinicSlug,
+  clinicName,
 }: {
   role: string | null;
   name: string | null;
   email: string | null;
+  clinicSlug: string | null;
+  clinicName: string | null;
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const navigationItems =
     role === "DOCTOR"
@@ -124,6 +130,22 @@ export function DashboardNav({
             </Link>
           );
         })}
+        {clinicSlug && (
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setBookingOpen(true);
+            }}
+            title="Booking link & QR"
+            className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-slate-600 transition hover:bg-slate-100 hover:text-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0">
+              <path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v3M14 20h3M20 20h1" />
+            </svg>
+            <span className="whitespace-nowrap text-sm font-semibold">Booking link & QR</span>
+          </button>
+        )}
       </nav>
       <div ref={profileRef} className="relative mt-auto border-t border-slate-200 p-3">
         {profileOpen && (
@@ -156,6 +178,10 @@ export function DashboardNav({
         </button>
       </div>
     </aside>
+    <BookingLinkDialog
+      clinic={bookingOpen && clinicSlug ? { slug: clinicSlug, name: clinicName || "Your clinic" } : null}
+      onClose={() => setBookingOpen(false)}
+    />
     </>
   );
 }

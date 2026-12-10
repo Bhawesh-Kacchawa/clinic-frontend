@@ -17,6 +17,7 @@ type LoginAccountDetails = {
   clinicSlug: string | null;
   planExpired: boolean | null;
   daysLeft: number | null;
+  plan: string | null;
   name: string | null;
   email: string;
 };
@@ -142,6 +143,9 @@ export async function POST(request: Request) {
       : null,
     planExpired: loginResponse.planExpired,
     daysLeft: loginResponse.daysLeft,
+    plan: typeof loginResponse.plan === "string" && loginResponse.plan.trim()
+      ? loginResponse.plan.trim()
+      : null,
     name: typeof loginResponse.doctorName === "string" && loginResponse.doctorName.trim()
       ? loginResponse.doctorName.trim()
       : null,

@@ -21,6 +21,7 @@ Success response: **200**. `accessToken` and `token` contain the same JWT.
 | `clinicSlug` | string or `null` |
 | `planExpired` | boolean or `null` |
 | `daysLeft` | integer or `null` |
+| `plan` | string or `null` (optional; plan name shown in the expired-plan modal) |
 
 ```json
 {
