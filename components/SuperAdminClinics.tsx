@@ -122,6 +122,84 @@ function getPasswordByteLength(password: string): number {
   return new TextEncoder().encode(password).length;
 }
 
+const filterClassName =
+  "rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none focus:border-cyan-600 focus:ring-2 focus:ring-cyan-100";
+
+const statusStyles: Record<ClinicStatus, { label: string; className: string }> = {
+  ACTIVE: { label: "Active", className: "bg-emerald-50 text-emerald-700 ring-emerald-600/20" },
+  SUSPENDED: { label: "Suspended", className: "bg-amber-50 text-amber-800 ring-amber-600/20" },
+  EXPIRED: { label: "Expired", className: "bg-rose-50 text-rose-700 ring-rose-600/20" },
+};
+
+function StatusBadge({ status }: { status: ClinicStatus }) {
+  const style = statusStyles[status] ?? {
+    label: status,
+    className: "bg-slate-100 text-slate-700 ring-slate-500/20",
+  };
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${style.className}`}>
+      <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />
+      {style.label}
+    </span>
+  );
+}
+
+function Detail({
+  label,
+  wide = false,
+  children,
+}: {
+  label: string;
+  wide?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={wide ? "sm:col-span-2" : undefined}>
+      <dt className="text-xs font-medium text-slate-500">{label}</dt>
+      <dd className="mt-1 break-words text-sm text-slate-900">{children}</dd>
+    </div>
+  );
+}
+
+/** Days from today (local date) to a YYYY-MM-DD date. */
+function daysUntil(isoDate: string): number | null {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  if (!year || !month || !day) return null;
+  const today = new Date();
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.UTC(year, month - 1, day) - start) / 86_400_000);
+}
+
+function describeExpiry(isoDate: string | null): {
+  date: string;
+  note: string | null;
+  noteClassName: string;
+} {
+  if (!isoDate) return { date: "No expiry", note: null, noteClassName: "" };
+  const days = daysUntil(isoDate);
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = days === null
+    ? isoDate
+    : new Date(year, month - 1, day).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+  if (days === null) return { date, note: null, noteClassName: "" };
+  if (days < 0) {
+    return {
+      date,
+      note: `Ended ${-days} day${days === -1 ? "" : "s"} ago`,
+      noteClassName: "text-rose-600",
+    };
+  }
+  if (days === 0) return { date, note: "Ends today", noteClassName: "text-rose-600" };
+  if (days <= 7) {
+    return { date, note: `${days} day${days === 1 ? "" : "s"} left`, noteClassName: "text-amber-700" };
+  }
+  return { date, note: `${days} days left`, noteClassName: "text-slate-500" };
+}
+
 export function SuperAdminClinics() {
   const [clinics, setClinics] = useState<AdminClinic[]>([]);
   const [loading, setLoading] = useState(true);
@@ -133,6 +211,7 @@ export function SuperAdminClinics() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
   const [planFilter, setPlanFilter] = useState("ALL");
+  const [search, setSearch] = useState("");
   const [expandedClinicId, setExpandedClinicId] = useState<string | null>(null);
   const [planClinic, setPlanClinic] = useState<AdminClinic | null>(null);
   const [planValues, setPlanValues] = useState<PlanValues>({
@@ -165,14 +244,37 @@ export function SuperAdminClinics() {
       }),
     [clinics],
   );
-  const filteredClinics = useMemo(
-    () =>
-      clinics.filter(
-        (clinic) =>
-          (statusFilter === "ALL" || clinic.status === statusFilter) &&
-          (planFilter === "ALL" || clinic.plan === planFilter),
+  const filteredClinics = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return clinics.filter(
+      (clinic) =>
+        (statusFilter === "ALL" || clinic.status === statusFilter) &&
+        (planFilter === "ALL" || clinic.plan === planFilter) &&
+        (!query ||
+          [
+            clinic.name,
+            clinic.slug,
+            clinic.phone,
+            clinic.doctorEmail,
+            ...(clinic.doctors ?? []).flatMap((doctor) => [doctor.name, doctor.email]),
+          ].some((value) => value?.toLowerCase().includes(query))),
+    );
+  }, [clinics, planFilter, search, statusFilter]);
+  const stats = useMemo(
+    () => ({
+      total: clinics.length,
+      active: clinics.filter((clinic) => clinic.status === "ACTIVE").length,
+      expiringSoon: clinics.filter((clinic) => {
+        if (clinic.status !== "ACTIVE" || !clinic.planExpiryDate) return false;
+        const days = daysUntil(clinic.planExpiryDate);
+        return days !== null && days >= 0 && days <= 7;
+      }).length,
+      appointments: clinics.reduce(
+        (total, clinic) => total + (clinic.appointmentsThisMonth || 0),
+        0,
       ),
-    [clinics, planFilter, statusFilter],
+    }),
+    [clinics],
   );
   const refreshClinics = useCallback(async (): Promise<boolean> => {
     setLoading(true);
@@ -448,55 +550,97 @@ export function SuperAdminClinics() {
         </div>
       )}
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-900">Clinics</h2>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+            Clinics
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Manage clinics, plans, and messaging access.
+          </p>
+        </div>
         <button
           type="button"
           onClick={openCreateDialog}
           disabled={busy}
-          className="rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex items-center gap-2 rounded-xl bg-cyan-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Create clinic
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-4 w-4">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          New clinic
         </button>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-4">
-        <label className="block text-sm font-medium text-slate-700">
-           <span className="ml-2"> Status : </span> 
-          <select
-            value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as StatusFilter)
-            }
-            className={`${inputClassName} sm:w-56`}
-          >
-            <option value="ALL">All statuses</option>
-            <option value="ACTIVE">Active</option>
-            <option value="SUSPENDED">Suspended</option>
-            <option value="EXPIRED">Expired</option>
-          </select>
+      <dl className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: "Total clinics", value: stats.total },
+          { label: "Active", value: stats.active },
+          { label: "Plan ending in 7 days", value: stats.expiringSoon },
+          { label: "Appointments this month", value: stats.appointments },
+        ].map((stat) => (
+          <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+            <dt className="text-xs font-medium text-slate-500">{stat.label}</dt>
+            <dd className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+              {loading && clinics.length === 0 ? "–" : stat.value.toLocaleString("en-IN")}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="relative block flex-1">
+          <span className="sr-only">Search clinics</span>
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search by clinic, slug, phone or doctor"
+            className={`${filterClassName} w-full pl-9`}
+          />
         </label>
-        <label className="block text-sm font-medium text-slate-700">
-          <span className="ml-2"> Plan : </span> 
-          <select
-            value={planFilter}
-            onChange={(event) => setPlanFilter(event.target.value)}
-            className={`${inputClassName} sm:w-56`}
-          >
-            <option value="ALL">All plans</option>
-            {planOptions.map((plan) => (
-              <option key={plan} value={plan}>
-                {plan}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="flex gap-3">
+          <label className="block flex-1 sm:flex-none">
+            <span className="sr-only">Filter by status</span>
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as StatusFilter)
+              }
+              className={`${filterClassName} w-full sm:w-40`}
+            >
+              <option value="ALL">All statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="SUSPENDED">Suspended</option>
+              <option value="EXPIRED">Expired</option>
+            </select>
+          </label>
+          <label className="block flex-1 sm:flex-none">
+            <span className="sr-only">Filter by plan</span>
+            <select
+              value={planFilter}
+              onChange={(event) => setPlanFilter(event.target.value)}
+              className={`${filterClassName} w-full sm:w-40`}
+            >
+              <option value="ALL">All plans</option>
+              {planOptions.map((plan) => (
+                <option key={plan} value={plan}>
+                  {plan}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       {loadError && (
         <div
           role="alert"
-          className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
+          className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800"
         >
           <span>{loadError}</span>
           <button
@@ -510,210 +654,201 @@ export function SuperAdminClinics() {
         </div>
       )}
 
-      <div className="mt-4 space-y-3 rounded-2xl border border-slate-200 bg-white shadow-sm">
-        {loading ? (
-          <div className="px-4 py-6 text-center text-slate-600">
+      <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="hidden grid-cols-[minmax(0,2fr)_7rem_7rem_minmax(0,1.3fr)_6rem_2rem] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-semibold uppercase tracking-wide text-slate-500 md:grid">
+          <span>Clinic</span>
+          <span>Status</span>
+          <span>Plan</span>
+          <span>Plan expiry</span>
+          <span className="text-right">This month</span>
+          <span className="sr-only">Details</span>
+        </div>
+
+        {loading && clinics.length === 0 ? (
+          <p role="status" className="px-5 py-10 text-center text-sm text-slate-500">
             Loading clinics…
-          </div>
+          </p>
         ) : clinics.length === 0 ? (
-          <div className="px-4 py-6 text-center text-slate-600">
-            No clinics found.
+          <div className="px-5 py-12 text-center">
+            <p className="font-semibold text-slate-900">No clinics yet</p>
+            <p className="mt-1 text-sm text-slate-500">
+              Create the first clinic to get started.
+            </p>
           </div>
         ) : filteredClinics.length === 0 ? (
-          <div className="px-4 py-6 text-center text-slate-600">
-            No clinics match the selected filters.
-          </div>
+          <p className="px-5 py-10 text-center text-sm text-slate-500">
+            No clinics match your search or filters.
+          </p>
         ) : (
-          filteredClinics.map((clinic, index) => (
-            <div key={clinic.id} className={index > 0 ? "border-t border-slate-200" : ""}>
-              <button
-                type="button"
-                onClick={() =>
-                  setExpandedClinicId(
-                    expandedClinicId === clinic.id ? null : clinic.id
-                  )
-                }
-                className="w-full px-4 py-4 text-left transition hover:bg-slate-50 focus:outline-none"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3">
-                      <svg
-                        className={`h-5 w-5 shrink-0 text-slate-400 transition ${
-                          expandedClinicId === clinic.id ? "rotate-180" : ""
-                        }`}
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                      >
-                        <path d="M19 9l-7 7-7-7" />
-                      </svg>
-                      <h3 className="text-lg font-semibold text-slate-900">
-                        {clinic.name}
-                      </h3>
-                    </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-3 pl-8">
-                      <span className="text-sm text-slate-600">
-                        {clinic.slug}
-                      </span>
-                      <span
-                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                          clinic.status === "ACTIVE"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : clinic.status === "SUSPENDED"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {clinic.status}
-                      </span>
-                      <span className="text-sm text-slate-600">
-                        {clinic.plan}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </button>
+          <ul className="divide-y divide-slate-100">
+            {filteredClinics.map((clinic) => {
+              const expanded = expandedClinicId === clinic.id;
+              const expiry = describeExpiry(clinic.planExpiryDate);
+              const detailsId = `clinic-details-${clinic.id}`;
 
-              {expandedClinicId === clinic.id && (
-                <div className="space-y-5 border-t border-slate-200 bg-slate-50 px-4 py-6">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Slug
-                      </label>
-                      <p className="mt-1 text-sm text-slate-600">{clinic.slug}</p>
-                    </div>
-                    <div>
-                      <span className="text-sm font-medium text-slate-700">
-                        Phone number
+              return (
+                <li key={clinic.id}>
+                  <button
+                    type="button"
+                    aria-expanded={expanded}
+                    aria-controls={detailsId}
+                    onClick={() =>
+                      setExpandedClinicId(expanded ? null : clinic.id)
+                    }
+                    className={`grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-5 py-4 text-left transition hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-600 md:grid-cols-[minmax(0,2fr)_7rem_7rem_minmax(0,1.3fr)_6rem_2rem] ${
+                      expanded ? "bg-slate-50" : ""
+                    }`}
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-semibold text-slate-900">
+                        {clinic.name}
                       </span>
-                      <p className="mt-1 break-words text-sm text-slate-600">
-                        {clinic.phone || "—"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-sm font-medium text-slate-700">
-                        Address
+                      <span className="block truncate text-sm text-slate-500">
+                        /c/{clinic.slug}
                       </span>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-slate-600">
-                        {clinic.address || "—"}
-                      </p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Status
-                      </label>
-                      <p className="mt-1">
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                    </span>
+                    <span className="md:order-none">
+                      <StatusBadge status={clinic.status} />
+                    </span>
+                    <span className="hidden text-sm font-medium text-slate-700 md:block">
+                      {clinic.plan}
+                    </span>
+                    <span className="hidden min-w-0 md:block">
+                      <span className="block truncate text-sm text-slate-700">
+                        {expiry.date}
+                      </span>
+                      {expiry.note && (
+                        <span className={`block text-xs ${expiry.noteClassName}`}>
+                          {expiry.note}
+                        </span>
+                      )}
+                    </span>
+                    <span className="hidden text-right text-sm tabular-nums text-slate-700 md:block">
+                      {clinic.appointmentsThisMonth.toLocaleString("en-IN")}
+                    </span>
+                    <span className="col-span-2 flex flex-wrap items-center gap-x-3 text-xs text-slate-500 md:hidden">
+                      <span className="font-medium text-slate-700">{clinic.plan}</span>
+                      <span>
+                        {expiry.date}
+                        {expiry.note && (
+                          <span className={expiry.noteClassName}> · {expiry.note}</span>
+                        )}
+                      </span>
+                      <span>{clinic.appointmentsThisMonth} this month</span>
+                    </span>
+                    <svg
+                      aria-hidden="true"
+                      className={`hidden h-5 w-5 justify-self-end text-slate-400 transition md:block ${
+                        expanded ? "rotate-180" : ""
+                      }`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+
+                  {expanded && (
+                    <div id={detailsId} className="border-t border-slate-100 bg-slate-50/70 px-5 py-5">
+                      <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+                        <dl className="grid grid-cols-1 gap-x-6 gap-y-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
+                          <Detail label="Phone">{clinic.phone || "—"}</Detail>
+                          <Detail label="Messaging">
+                            {clinic.messagingEnabled ? "Enabled" : "Disabled"}
+                          </Detail>
+                          <Detail label="Address" wide>
+                            <span className="whitespace-pre-wrap">{clinic.address || "—"}</span>
+                          </Detail>
+                          <Detail label="Plan">{clinic.plan}</Detail>
+                          <Detail label="Plan expiry">
+                            {expiry.date}
+                            {expiry.note && (
+                              <span className={`ml-1 ${expiry.noteClassName}`}>({expiry.note})</span>
+                            )}
+                          </Detail>
+                        </dl>
+
+                        <div className="rounded-xl border border-slate-200 bg-white p-4">
+                          <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            Doctors
+                          </h4>
+                          {clinic.doctors && clinic.doctors.length > 0 ? (
+                            <ul className="mt-3 divide-y divide-slate-100">
+                              {clinic.doctors.map((doctor) => (
+                                <li
+                                  key={doctor.id}
+                                  className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate text-sm font-medium text-slate-900">
+                                      {doctor.name}
+                                      {!doctor.active && (
+                                        <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                                          Inactive
+                                        </span>
+                                      )}
+                                    </p>
+                                    <p className="truncate text-sm text-slate-500">
+                                      {doctor.email}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditDoctorDialog(clinic, doctor)}
+                                    disabled={busy}
+                                    className="shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    Edit
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : (
+                            <p className="mt-3 text-sm text-slate-500">No doctors listed.</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="mt-5 flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openPlanDialog(clinic)}
+                          disabled={busy}
+                          className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-cyan-800 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Extend plan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBookingClinic(clinic)}
+                          disabled={busy}
+                          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          Booking link &amp; QR
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void updateStatus(clinic)}
+                          disabled={busy}
+                          className={`rounded-lg border bg-white px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 sm:ml-auto ${
                             clinic.status === "ACTIVE"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : clinic.status === "SUSPENDED"
-                                ? "bg-amber-100 text-amber-800"
-                                : "bg-slate-100 text-slate-700"
+                              ? "border-rose-200 text-rose-700 hover:bg-rose-50 focus:ring-rose-500"
+                              : "border-emerald-200 text-emerald-700 hover:bg-emerald-50 focus:ring-emerald-500"
                           }`}
                         >
-                          {clinic.status}
-                        </span>
-                      </p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Plan
-                      </label>
-                      <p className="mt-1 text-sm text-slate-600">{clinic.plan}</p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Plan Expiry Date
-                      </label>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {clinic.planExpiryDate ?? "—"}
-                      </p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Appointments This Month
-                      </label>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {clinic.appointmentsThisMonth}
-                      </p>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium text-slate-700">
-                        Messaging
-                      </label>
-                      <p className="mt-1 text-sm text-slate-600">
-                        {clinic.messagingEnabled ? "Enabled" : "Disabled"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {clinic.doctors && clinic.doctors.length > 0 && (
-                    <div className="rounded-lg border border-slate-200 bg-white p-4">
-                      <h4 className="mb-3 font-semibold text-slate-900">
-                        Doctors
-                      </h4>
-                      <div className="space-y-2">
-                        {clinic.doctors.map((doctor) => (
-                          <div
-                            key={doctor.id}
-                            className="flex items-start justify-between gap-4 rounded border border-slate-200 p-3"
-                          >
-                            <div>
-                              <div className="font-medium text-slate-900">
-                                {doctor.name}
-                              </div>
-                              <div className="text-sm text-slate-600">
-                                {doctor.email}
-                              </div>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => openEditDoctorDialog(clinic, doctor)}
-                              disabled={busy}
-                              className="whitespace-nowrap rounded-lg border border-cyan-300 px-3 py-2 text-xs font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              Edit
-                            </button>
-                          </div>
-                        ))}
+                          {clinic.status === "ACTIVE" ? "Suspend clinic" : "Activate clinic"}
+                        </button>
                       </div>
                     </div>
                   )}
-
-                  <div className="flex flex-wrap gap-2 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => setBookingClinic(clinic)}
-                      disabled={busy}
-                      className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Booking link
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void updateStatus(clinic)}
-                      disabled={busy}
-                      className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {clinic.status === "ACTIVE" ? "Suspend" : "Activate"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => openPlanDialog(clinic)}
-                      disabled={busy}
-                      className="rounded-lg border border-cyan-300 px-4 py-2 text-sm font-semibold text-cyan-800 transition hover:bg-cyan-50 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      Extend plan
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ))
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
 
