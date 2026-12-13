@@ -1,6 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "@/components/dashboard/icons";
+import { Alert } from "@/components/dashboard/ui/Alert";
+import { EmptyState } from "@/components/dashboard/ui/EmptyState";
+import { Skeleton } from "@/components/dashboard/ui/Skeleton";
+import { StatusBadge } from "@/components/dashboard/ui/StatusBadge";
 import type { PatientQueueEntry } from "@/lib/patient-queue";
 
 function compareTokens(a: PatientQueueEntry, b: PatientQueueEntry): number {
@@ -94,97 +99,162 @@ export function PatientQueue({ followServing = false }: { followServing?: boolea
     }
   }, [followServing, groups, loading]);
 
+  const sessionFilters = [
+    { value: "ALL", label: "All sessions" },
+    { value: "MORNING", label: "Morning" },
+    { value: "EVENING", label: "Evening" },
+  ];
+
   return (
-    <div className="mt-8">
-      {followServing && (
-        <label className="mb-5 block w-full max-w-xs text-sm font-semibold text-slate-700">
-          Show session
-          <select
-            value={selectedSession}
-            onChange={(event) => setSelectedSession(event.target.value)}
-            className="mt-2 block w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-100"
-          >
-            <option value="ALL">All sessions</option>
-            <option value="MORNING">Morning</option>
-            <option value="EVENING">Evening</option>
-          </select>
-        </label>
+    <div className={followServing ? "flex flex-col gap-5 lg:min-h-0 lg:flex-1" : "mt-6 space-y-5"}>
+      {(followServing || error) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {followServing && (
+            <div role="group" aria-label="Show session" className="inline-flex rounded-xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+              {sessionFilters.map(({ value, label }) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={selectedSession === value}
+                  onClick={() => setSelectedSession(value)}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 ${
+                    selectedSession === value ? "bg-cyan-700 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {error && (
+            <Alert tone="warning" className={followServing ? "flex-1" : "w-full"}>
+              {error} Displayed information may be out of date. Retrying automatically.
+            </Alert>
+          )}
+        </div>
       )}
-      {error && (
-        <p role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800">
-          {error} Displayed information may be out of date. Retrying automatically.
-        </p>
-      )}
+
       {loading ? (
-        <p className="rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">
-          Loading queue…
-        </p>
+        <div className={`grid gap-6 ${followServing ? "lg:min-h-0 lg:flex-1" : ""} lg:grid-cols-2`} aria-busy="true">
+          {[0, 1].map((index) => (
+            <div key={index} className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6">
+              <Skeleton className="h-5 w-32" />
+              <Skeleton className="h-32 w-full rounded-2xl" />
+              {[0, 1, 2, 3].map((row) => (
+                <Skeleton key={row} className="h-10 w-full" />
+              ))}
+            </div>
+          ))}
+        </div>
       ) : (
-        <div className={`grid gap-6 ${groups.length > 1 ? "lg:grid-cols-2" : ""}`}>
+        <div
+          className={`grid gap-6 ${groups.length > 1 ? "lg:grid-cols-2" : ""} ${
+            followServing ? "lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]" : ""
+          }`}
+        >
           {groups.map(({ session, bookings: sessionBookings }) => {
             const serving = sessionBookings.find((booking) => booking.status === "SERVING");
+            const waiting = sessionBookings.filter((booking) => booking.status === "WAITING").length;
+            const sessionTitle = session === "OTHER" ? "Other session" : `${session.charAt(0)}${session.slice(1).toLowerCase()} session`;
             return (
-              <section key={session} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="bg-slate-900 p-6 text-white">
-                  <h2 className="text-sm font-semibold uppercase tracking-wider text-cyan-200">
-                    {session === "OTHER" ? "Other session" : `${session} session`}
-                  </h2>
-                  <p className="mt-4 text-sm text-slate-300">Now serving</p>
-                  <div aria-live="polite">
-                    <p className="mt-1 text-4xl font-bold">
-                      {serving?.token != null ? `${serving.token}` : "—"}  {" - "}
-                       {serving ? serving.patientName : "No patient is being called right now."}
+              <section
+                key={session}
+                aria-label={sessionTitle}
+                className="flex min-h-0 flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.06)]"
+              >
+                {/* Now serving */}
+                <div className={`bg-gradient-to-br from-cyan-700 to-cyan-900 text-white ${followServing ? "p-6 xl:p-8" : "p-5 sm:p-6"}`}>
+                  <div className="flex items-center justify-between gap-3">
+                    <h2 className={`font-semibold uppercase tracking-[0.18em] text-cyan-100 ${followServing ? "text-sm xl:text-base" : "text-xs"}`}>
+                      {sessionTitle}
+                    </h2>
+                    <span className={`rounded-full bg-white/15 px-3 py-1 font-medium text-white ring-1 ring-inset ring-white/20 ${followServing ? "text-sm xl:text-base" : "text-xs"}`}>
+                      {waiting} waiting
+                    </span>
+                  </div>
+                  <div aria-live="polite" className={`flex items-end gap-5 ${followServing ? "mt-5" : "mt-4"}`}>
+                    <div className="shrink-0">
+                      <p className={`font-medium text-cyan-100 ${followServing ? "text-base xl:text-lg" : "text-sm"}`}>Now serving</p>
+                      <p
+                        className={`font-bold tabular-nums leading-none tracking-tight ${
+                          followServing ? "mt-2 text-7xl xl:text-8xl 2xl:text-9xl" : "mt-1 text-5xl"
+                        }`}
+                      >
+                        {serving?.token != null ? serving.token : "—"}
+                      </p>
+                    </div>
+                    <p
+                      className={`min-w-0 pb-1 font-semibold ${
+                        serving ? "text-white" : "text-cyan-100/80"
+                      } ${followServing ? "text-2xl xl:text-4xl" : "text-lg sm:text-xl"}`}
+                    >
+                      {serving ? serving.patientName : "Please wait to be called"}
                     </p>
                   </div>
                 </div>
+
+                {/* Queue */}
                 <div
                   ref={(element) => {
                     if (element) queueContainers.current.set(session, element);
                     else queueContainers.current.delete(session);
                   }}
-                  className={followServing ? "max-h-[max(12rem,calc(100vh-28rem))] overflow-auto" : "overflow-x-auto"}
+                  className={followServing ? "max-h-[60vh] min-h-0 flex-1 overflow-auto lg:max-h-none" : "overflow-x-auto"}
                 >
-                  <table className="w-full min-w-[440px] text-left text-sm">
-                    <thead className={`${followServing ? "sticky top-0" : ""} bg-slate-50 text-slate-600`}>
-                      <tr>
-                        <th scope="col" className="px-4 py-3 font-semibold">Token</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Patient</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Phone</th>
-                        <th scope="col" className="px-4 py-3 font-semibold">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {sessionBookings.length === 0 ? (
-                        <tr><td colSpan={4} className="px-4 py-5 text-slate-500">No patients in this session.</td></tr>
-                      ) : sessionBookings.map((booking, index) => (
-                        <tr
-                          key={index}
-                          data-serving={booking.status === "SERVING" || undefined}
-                          className={booking.status === "SERVING" ? "bg-emerald-50" : undefined}
-                        >
-                          <td className={`px-4 py-4 font-bold ${booking.status === "SERVING" ? "text-emerald-800" : "text-slate-900"}`}>
-                            {booking.token != null ? `#${booking.token}` : "—"}
-                          </td>
-                          <td className="px-4 py-4 font-medium text-slate-900">{booking.patientName}</td>
-                          <td className="whitespace-nowrap px-4 py-4 text-slate-600">{booking.phone}</td>
-                          <td className="px-4 py-4 text-slate-600">
-                            {booking.status === "SERVING" ? (
-                              <span className="inline-flex whitespace-nowrap rounded-full bg-emerald-700 px-3 py-1 text-xs font-semibold text-white">
-                                Now serving
-                              </span>
-                            ) : booking.status.replace(/_/g, " ")}
-                          </td>
+                  {sessionBookings.length === 0 ? (
+                    <EmptyState title="No patients in this session yet" />
+                  ) : (
+                    <table className={`w-full text-left ${followServing ? "text-base xl:text-lg" : "min-w-[440px] text-sm"}`}>
+                      <thead className={`${followServing ? "sticky top-0 z-10" : ""} bg-slate-50 text-xs font-medium uppercase tracking-wide text-slate-500 ${followServing ? "xl:text-sm" : ""}`}>
+                        <tr>
+                          <th scope="col" className="px-5 py-3 font-medium">Token</th>
+                          <th scope="col" className="px-5 py-3 font-medium">Patient</th>
+                          <th scope="col" className="px-5 py-3 font-medium">Phone</th>
+                          <th scope="col" className="px-5 py-3 text-right font-medium">Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {sessionBookings.map((booking, index) => {
+                          const isServing = booking.status === "SERVING";
+                          return (
+                            <tr
+                              key={index}
+                              data-serving={isServing || undefined}
+                              className={isServing ? "bg-cyan-50 shadow-[inset_4px_0_0_var(--color-cyan-600)]" : undefined}
+                            >
+                              <td className={`px-5 font-bold tabular-nums ${followServing ? "py-4 text-xl xl:text-2xl" : "py-3.5 text-base"} ${isServing ? "text-cyan-800" : "text-slate-900"}`}>
+                                {booking.token != null ? booking.token : "—"}
+                              </td>
+                              <td className={`px-5 font-medium ${followServing ? "py-4" : "py-3.5"} ${isServing ? "text-cyan-900" : "text-slate-900"}`}>
+                                {booking.patientName}
+                              </td>
+                              <td className={`whitespace-nowrap px-5 tabular-nums text-slate-500 ${followServing ? "py-4" : "py-3.5"}`}>
+                                {booking.phone}
+                              </td>
+                              <td className={`px-5 text-right ${followServing ? "py-4" : "py-3.5"}`}>
+                                {isServing ? (
+                                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-cyan-700 px-3 py-1 text-xs font-semibold text-white xl:text-sm">
+                                    <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-white motion-reduce:animate-none" />
+                                    Now serving
+                                  </span>
+                                ) : (
+                                  <StatusBadge status={booking.status} />
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
               </section>
             );
           })}
         </div>
       )}
-      <p className="mt-4 text-right text-xs text-slate-500">
+      <p className="flex items-center justify-end gap-1.5 text-xs text-slate-500">
+        <Icon name="refresh" className="h-3.5 w-3.5" />
         This view refreshes automatically every 10 seconds.
       </p>
     </div>

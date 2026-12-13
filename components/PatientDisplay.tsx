@@ -1,29 +1,56 @@
 import Link from "next/link";
 import { PatientQueue } from "@/components/PatientQueue";
+import { Icon } from "@/components/dashboard/icons";
+import { ScreenActions, ScreenClock } from "@/components/dashboard/ScreenControls";
+import { PageContainer, PageHeader } from "@/components/dashboard/ui/PageHeader";
 
 export function PatientDisplay({ screen = false }: { screen?: boolean }) {
+  if (screen) {
+    // Waiting-room TV: full height, large type, no dashboard chrome.
+    return (
+      <main className="flex min-h-screen flex-col bg-slate-50 px-6 py-6 lg:h-screen xl:px-10 xl:py-8">
+        <header className="flex flex-wrap items-center justify-between gap-6">
+          <div className="flex items-center gap-4">
+            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-700 text-white shadow-sm">
+              <Icon name="tooth" className="h-8 w-8" />
+            </span>
+            <div>
+              <h1 className="text-3xl font-semibold tracking-tight text-slate-900 xl:text-4xl">
+                Today&apos;s queue
+              </h1>
+              <p className="mt-1 text-base text-slate-500 xl:text-lg">
+                Please watch for your token number to be called.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-6">
+            <ScreenActions />
+            <ScreenClock />
+          </div>
+        </header>
+        <div className="mt-6 flex flex-col lg:min-h-0 lg:flex-1">
+          <PatientQueue followServing />
+        </div>
+      </main>
+    );
+  }
+
   return (
-    <main className="px-5 py-8 sm:px-8 sm:py-12 lg:px-10">
-      <section className="mx-auto w-full max-w-6xl">
-        <p className="text-sm font-semibold uppercase tracking-[0.16em] text-cyan-700">
-          Patient display
-        </p>
-        {/* <h1 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-          Today&apos;s queue
-        </h1> */}
-        <p className="mt-3 text-slate-600">
-          Please watch for your token number to be called.
-        </p>
-        {!screen && (
+    <PageContainer>
+      <PageHeader
+        title="Patient display"
+        description="A preview of what patients see. Open the waiting-room screen on a TV or tablet in the waiting area."
+        actions={
           <Link
             href="/dashboard/patient-display/screen"
-            className="mt-4 inline-flex rounded-xl border border-cyan-700 px-4 py-2 text-sm font-semibold text-cyan-800 hover:bg-cyan-50 focus:outline-none focus:ring-2 focus:ring-cyan-600 focus:ring-offset-2"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-cyan-700 px-4 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-cyan-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-600 focus-visible:ring-offset-2"
           >
+            <Icon name="monitor" className="h-4 w-4" />
             Open waiting room screen
           </Link>
-        )}
-        <PatientQueue followServing={screen} />
-      </section>
-    </main>
+        }
+      />
+      <PatientQueue />
+    </PageContainer>
   );
 }

@@ -1,5 +1,5 @@
 import { cookies } from "next/headers";
-import { DashboardNav } from "@/components/DashboardNav";
+import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { PlanNotice } from "@/components/PlanNotice";
 import {
   parseAccountMetadata,
@@ -92,18 +92,15 @@ export default async function DashboardLayout({
   const planNotice = getPlanNotice(account);
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 sm:flex-row">
-      <DashboardNav
-        role={account?.role ?? null}
-        name={account?.name ?? null}
-        email={account?.email ?? null}
-        clinicSlug={account?.clinicSlug ?? null}
-        clinicName={account?.clinicName ?? null}
-      />
-      <div className="min-w-0 flex-1">
-        {planNotice && <PlanNotice {...planNotice} />}
-        {children}
-      </div>
-    </div>
+    <DashboardShell
+      role={account?.role ?? null}
+      name={account?.name ?? null}
+      email={account?.email ?? null}
+      clinicSlug={account?.clinicSlug ?? null}
+      clinicName={account?.clinicName ?? null}
+      banner={planNotice && <PlanNotice {...planNotice} />}
+    >
+      {children}
+    </DashboardShell>
   );
 }
